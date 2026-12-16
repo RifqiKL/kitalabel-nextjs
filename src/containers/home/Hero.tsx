@@ -92,6 +92,7 @@ export const Hero = () => {
         }
     }, []);
 
+    // Carousel motion
     useEffect(() => {
         const viewport = brandsViewportRef.current;
         if (!viewport || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -113,13 +114,14 @@ export const Hero = () => {
 
     return (
         <section className="relative w-full pt-16 sm:pt-32">
-            <div className="container min-h-screen h-full mx-auto text-center px-4 py-2">
+            <div className="absolute top-40 left-70 z-10 size-72 bg-[#FF8A00] bg-radial-gradient(circle at center, #FF8A00, transparent 80%) rounded-full blur-3xl opacity-20" />
+            <div className="relative z-20 container min-h-screen h-full mx-auto text-center px-4 py-2">
                 <h1 className="text-[clamp(1.4rem,5vw,78px)] tracking-tighter leading-[1.1] font-semibold">
                     Bikin label jadi simpel
                     <br />
                     <div className="flex flex-row items-center justify-center gap-2">
                         <span>untuk</span>
-                        <div className="sm:w-20 sm:h-20 w-16 h-16 p-2 rounded-2xl overflow-hidden -rotate-10">
+                        <div className="sm:w-20 sm:h-20 w-16 h-16 p-1.5 mx-1 rounded-2xl bg-gray-100 border shadow-md overflow-hidden -rotate-10">
                             <Image src={currentProduct.image} alt={currentProduct.title} width={78} height={78} className="object-scale-down" />
                         </div>
                         <span className="transition-all duration-300 text-[#E07000]">{currentProduct.title}</span>
@@ -143,7 +145,7 @@ export const Hero = () => {
                         <div className="bg-green-400 w-2 h-2 rounded-full animate-pulse" />
                         <p>{currentCalc.txt}</p>
                         <p className="font-semibold">{currentCalc.price}/pcs</p>
-                        <div className="hidden sm:block">
+                        <div className="hidden sm:flex flex-row items-center justify-center gap-1">
                             <p> · </p>
                             <p>Lihat detail</p>
                         </div>
