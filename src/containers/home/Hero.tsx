@@ -115,7 +115,7 @@ export const Hero = () => {
     return (
         <section className="relative w-full pt-16 sm:pt-32">
             <div className="absolute top-40 left-70 z-10 size-72 bg-[#FF8A00] bg-radial-gradient(circle at center, #FF8A00, transparent 80%) rounded-full blur-3xl opacity-20" />
-            <div className="relative z-20 container min-h-screen h-full mx-auto text-center px-4 py-2">
+            <div className="relative z-20 container h-full mx-auto text-center px-4 py-2">
                 <h1 className="text-[clamp(1.4rem,5vw,78px)] tracking-tighter leading-[1.1] font-semibold">
                     Bikin label jadi simpel
                     <br />

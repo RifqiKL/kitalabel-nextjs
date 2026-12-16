@@ -180,87 +180,89 @@ export const HasilCetak = () => {
     }, []);
 
     return (
-        <section
-            ref={sectionRef}
-            aria-labelledby="hasil-cetak-heading"
-            onPointerMove={handlePointerMove}
-            className="relative overflow-hidden bg-[#F9F9FB] py-24 text-black"
-        >
-            {/* Cursor glow */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(520px_circle_at_var(--mx,50%)_var(--my,28%),rgba(0,18,255,0.085),transparent_62%)]"
-            />
-            {/* Grid */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(0,6,26,0.055)_1px,transparent_1px),linear-gradient(90deg,rgba(0,6,26,0.055)_1px,transparent_1px)] bg-size-[36px_36px] [mask-image:radial-gradient(80%_70%_at_50%_35%,#000_15%,transparent_78%)] md:bg-size-[48px_48px]"
-            />
+        <section className="mx-6">
+            <section
+                ref={sectionRef}
+                aria-labelledby="hasil-cetak-heading"
+                onPointerMove={handlePointerMove}
+                className="relative overflow-hidden rounded-[40px] bg-[#F9F9FB] py-24 text-black"
+            >
+                {/* Cursor glow */}
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(520px_circle_at_var(--mx,50%)_var(--my,28%),rgba(0,18,255,0.085),transparent_62%)]"
+                />
+                {/* Grid */}
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(0,6,26,0.055)_1px,transparent_1px),linear-gradient(90deg,rgba(0,6,26,0.055)_1px,transparent_1px)] bg-size-[36px_36px] [mask-image:radial-gradient(80%_70%_at_50%_35%,#000_15%,transparent_78%)] md:bg-size-[48px_48px]"
+                />
 
-            <div className="relative z-10 mx-auto max-w-[1280px] px-8">
-                <div className="flex flex-col items-center gap-[22px] text-center">
-                    <div className="flex flex-col items-center">
-                        <span className="inline-flex h-[30px] items-center gap-[9px] rounded-full border border-[#EDEDED] bg-white px-3.5 text-[13px] font-medium shadow-[0_1px_2px_rgba(0,6,26,0.06)]">
-                            <span className="relative flex size-[7px]">
-                                <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#FF8A00] opacity-75 motion-reduce:animate-none" />
-                                <span className="relative inline-flex size-[7px] rounded-full bg-[#FF8A00]" />
+                <div className="relative z-10 mx-auto max-w-[1280px] px-8">
+                    <div className="flex flex-col items-center gap-[22px] text-center">
+                        <div className="flex flex-col items-center">
+                            <span className="inline-flex h-[30px] items-center gap-[9px] rounded-full border border-[#EDEDED] bg-white px-3.5 text-[13px] font-medium shadow-[0_1px_2px_rgba(0,6,26,0.06)]">
+                                <span className="relative flex size-[7px]">
+                                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#FF8A00] opacity-75 motion-reduce:animate-none" />
+                                    <span className="relative inline-flex size-[7px] rounded-full bg-[#FF8A00]" />
+                                </span>
+                                Hasil cetak
                             </span>
-                            Hasil cetak
-                        </span>
-                        <h2 id="hasil-cetak-heading" className="mt-3.5 text-[clamp(30px,3vw,44px)] font-bold leading-[1.12] tracking-[-1.2px]">
-                            Lihat langsung hasil cetaknya.
-                        </h2>
-                        <p className="mx-auto max-w-[560px] pt-1 text-base leading-6 text-[#333333]">
-                            Label buatan KitaLabel di produk nyata brand pelanggan kami.
-                        </p>
-                    </div>
-                    <a
-                        href="https://www.kitalabel.com/portofolio/"
-                        target="_blank"
-                        rel="noopener"
-                        className="inline-flex h-8 items-center whitespace-nowrap rounded-full border border-[#CACBCC] bg-white px-3 text-[13px] tracking-[-0.26px] transition-colors duration-250 hover:border-black hover:bg-black hover:text-white"
-                    >
-                        Lihat portofolio
-                    </a>
-                </div>
-            </div>
-
-            <div ref={rowsRef} className="relative z-10 mt-9 flex flex-col gap-3 md:mt-14 md:gap-5">
-                {hasilRows.map((row, rowIndex) => (
-                    <div
-                        key={row.label}
-                        ref={(el) => { rowRefs.current[rowIndex] = el; }}
-                        tabIndex={0}
-                        role="group"
-                        aria-label={`Contoh hasil cetak, ${row.label}. Geser untuk melihat lainnya.`}
-                        className={`cursor-grab overflow-x-auto overflow-y-hidden overscroll-x-contain py-2.5 [mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)] [scrollbar-width:none] transition-opacity duration-450 ease-[cubic-bezier(.2,.7,.2,1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0012FF] motion-reduce:opacity-100 motion-reduce:[mask-image:none] [&::-webkit-scrollbar]:hidden ${visible ? "opacity-100" : "opacity-0"} ${rowIndex > 0 ? "delay-80" : ""}`}
-                    >
-                        <div className="flex w-max gap-3 md:gap-5">
-                            {[0, 1, 2].map((copy) => row.products.map((product) => (
-                                <figure
-                                    key={`${copy}-${product.image}`}
-                                    aria-hidden={copy > 0 || undefined}
-                                    className="group m-0 w-[172px] shrink-0 rounded-[20px] border border-[#EDEDED] bg-white p-1.5 shadow-[0_22px_36px_-28px_rgba(0,6,26,0.28)] transition-[translate,border-color,box-shadow] duration-350 ease-[cubic-bezier(.2,.7,.2,1)] hover:-translate-y-1.5 hover:border-[rgba(255,138,0,0.7)] hover:shadow-[0_28px_46px_-28px_rgba(255,138,0,0.45)] md:w-[250px] md:rounded-3xl md:p-2"
-                                >
-                                    <div className="relative aspect-[5/6] overflow-hidden rounded-[14px] bg-[#EDEDED] md:rounded-2xl">
-                                        <Image
-                                            src={product.image}
-                                            alt={copy === 0 ? `${product.label} hasil cetak KitaLabel` : ""}
-                                            fill
-                                            sizes="(min-width: 768px) 250px, 172px"
-                                            draggable={false}
-                                            className="object-cover transition-transform duration-900 ease-[cubic-bezier(.2,.7,.2,1)] group-hover:scale-[1.06]"
-                                        />
-                                    </div>
-                                    <figcaption className="px-1 pt-[9px] pb-[3px] text-[11px] font-medium leading-4 md:px-1.5 md:pt-3 md:pb-1 md:text-[13px] md:leading-5">
-                                        {product.label}
-                                    </figcaption>
-                                </figure>
-                            )))}
+                            <h2 id="hasil-cetak-heading" className="mt-3.5 text-[clamp(30px,3vw,44px)] font-bold leading-[1.12] tracking-[-1.2px]">
+                                Lihat langsung hasil cetaknya.
+                            </h2>
+                            <p className="mx-auto max-w-[560px] pt-1 text-base leading-6 text-[#333333]">
+                                Label buatan KitaLabel di produk nyata brand pelanggan kami.
+                            </p>
                         </div>
+                        <a
+                            href="https://www.kitalabel.com/portofolio/"
+                            target="_blank"
+                            rel="noopener"
+                            className="inline-flex h-8 items-center whitespace-nowrap rounded-full border border-[#CACBCC] bg-white px-3 text-[13px] tracking-[-0.26px] transition-colors duration-250 hover:border-black hover:bg-black hover:text-white"
+                        >
+                            Lihat portofolio
+                        </a>
                     </div>
-                ))}
-            </div>
+                </div>
+
+                <div ref={rowsRef} className="relative z-10 mt-9 flex flex-col gap-3 md:mt-14 md:gap-5">
+                    {hasilRows.map((row, rowIndex) => (
+                        <div
+                            key={row.label}
+                            ref={(el) => { rowRefs.current[rowIndex] = el; }}
+                            tabIndex={0}
+                            role="group"
+                            aria-label={`Contoh hasil cetak, ${row.label}. Geser untuk melihat lainnya.`}
+                            className={`cursor-grab overflow-x-auto overflow-y-hidden overscroll-x-contain py-2.5 [mask-image:linear-gradient(90deg,transparent,#000_7%,#000_93%,transparent)] [scrollbar-width:none] transition-opacity duration-450 ease-[cubic-bezier(.2,.7,.2,1)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0012FF] motion-reduce:opacity-100 motion-reduce:[mask-image:none] [&::-webkit-scrollbar]:hidden ${visible ? "opacity-100" : "opacity-0"} ${rowIndex > 0 ? "delay-80" : ""}`}
+                        >
+                            <div className="flex w-max gap-3 md:gap-5">
+                                {[0, 1, 2].map((copy) => row.products.map((product) => (
+                                    <figure
+                                        key={`${copy}-${product.image}`}
+                                        aria-hidden={copy > 0 || undefined}
+                                        className="group m-0 w-[172px] shrink-0 rounded-[20px] border border-[#EDEDED] bg-white p-1.5 shadow-[0_22px_36px_-28px_rgba(0,6,26,0.28)] transition-[translate,border-color,box-shadow] duration-350 ease-[cubic-bezier(.2,.7,.2,1)] hover:-translate-y-1.5 hover:border-[rgba(255,138,0,0.7)] hover:shadow-[0_28px_46px_-28px_rgba(255,138,0,0.45)] md:w-[250px] md:rounded-3xl md:p-2"
+                                    >
+                                        <div className="relative aspect-[5/6] overflow-hidden rounded-[14px] bg-[#EDEDED] md:rounded-2xl">
+                                            <Image
+                                                src={product.image}
+                                                alt={copy === 0 ? `${product.label} hasil cetak KitaLabel` : ""}
+                                                fill
+                                                sizes="(min-width: 768px) 250px, 172px"
+                                                draggable={false}
+                                                className="object-cover transition-transform duration-900 ease-[cubic-bezier(.2,.7,.2,1)] group-hover:scale-[1.06]"
+                                            />
+                                        </div>
+                                        <figcaption className="px-1 pt-[9px] pb-[3px] text-[11px] font-medium leading-4 md:px-1.5 md:pt-3 md:pb-1 md:text-[13px] md:leading-5">
+                                            {product.label}
+                                        </figcaption>
+                                    </figure>
+                                )))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </section>
         </section>
     )
 }
