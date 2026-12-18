@@ -129,3 +129,12 @@
     }
 }
 
+/* The review columns loop by sliding exactly one copy. Keyframes can't live on an element. */
+@keyframes review-rise {
+  to { transform: translateY(-50%); }
+}
+@keyframes review-fall {
+  from { transform: translateY(-50%); }
+  to { transform: translateY(0); }
+}
+

@@ -51,7 +51,7 @@ export const Faq = () => {
 
 
     return (
-        <section className="mx-6">
+        <section className="mx-6 mt-24">
             <section
                 ref={sectionRef}
                 aria-labelledby="faq-heading"
