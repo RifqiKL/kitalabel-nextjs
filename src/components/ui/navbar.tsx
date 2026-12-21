@@ -26,14 +26,19 @@ const products = [
   { title: "Standing Pouch", description: "Sudah termasuk cetak desainmu" },
 ];
 
-const menuLinks: Record<string, { title: string; description: string }[]> = {
+const menuLinks: Record<string, { title: string; description: string; href?: string }[]> = {
   Material: [
     { title: "Bahan label", description: "Pilih bahan sesuai kebutuhan produk" },
     { title: "Finishing", description: "Laminasi, tekstur, dan tampilan label" },
   ],
   "Jenis Bisnis": [
-    { title: "Makanan & minuman", description: "Kemasan untuk produk harian" },
-    { title: "Kecantikan", description: "Label untuk skincare dan kosmetik" },
+    { title: "Makanan & Snack", description: "Label food-grade untuk toples, pouch, dan box", href: "/bisnis/makanan" },
+    { title: "Minuman", description: "Tahan embun untuk botol dingin", href: "/bisnis/minuman" },
+    { title: "Kosmetik & Skincare", description: "Finishing yang menaikkan kesan premium", href: "/bisnis/kosmetik" },
+    { title: "Rumah Tangga", description: "Label kuat untuk produk harian", href: "/bisnis/rumah-tangga" },
+    { title: "Farmasi & Herbal", description: "Aturan pakai tetap jelas dibaca", href: "/bisnis/farmasi" },
+    { title: "Essential Oil & Aromaterapi", description: "Warna tajam untuk botol kecil", href: "/bisnis/essential-oil" },
+    { title: "Kimia & Produk Cleaning", description: "Tahan cairan dan tetap terbaca", href: "/bisnis/kimia" },
   ],
   Lainnya: [
     { title: "Tentang Kami", description: "Kenali KitaLabel lebih dekat" },
@@ -138,7 +143,7 @@ function Navbar() {
         </div>}
 
         {openMenu && openMenu !== "Produk" && menuLinks[openMenu] && <div onMouseLeave={() => setOpenMenu(null)} className="absolute left-1/2 top-[calc(100%+6px)] z-50 w-[min(580px,calc(100vw-32px))] -translate-x-1/2 rounded-[20px] border border-gray-200 bg-white p-5 shadow-xl">
-          <p className="mb-3 text-[11px] font-medium uppercase tracking-wider text-gray-500">Jelajahi {openMenu.toLowerCase()}</p><div className="grid gap-2 sm:grid-cols-2">{menuLinks[openMenu].map((item) => <Link key={item.title} href="/produk" onClick={() => setOpenMenu(null)} className="rounded-xl p-3 hover:bg-gray-50"><span className="block text-sm font-semibold">{item.title}</span><span className="text-xs text-gray-500">{item.description}</span></Link>)}</div>
+          <p className="mb-3 text-[11px] font-medium uppercase tracking-wider text-gray-500">Jelajahi {openMenu.toLowerCase()}</p><div className="grid gap-2 sm:grid-cols-2">{menuLinks[openMenu].map((item) => <Link key={item.title} href={item.href ?? "/produk"} onClick={() => setOpenMenu(null)} className="rounded-xl p-3 hover:bg-gray-50"><span className="block text-sm font-semibold">{item.title}</span><span className="text-xs text-gray-500">{item.description}</span></Link>)}</div>
         </div>}
 
         {mobileOpen && <div className="absolute left-3 right-3 top-[calc(100%+6px)] z-50 rounded-[20px] border border-gray-200 bg-white p-4 shadow-xl sm:hidden">
