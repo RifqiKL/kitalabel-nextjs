@@ -6,62 +6,64 @@ import { ChevronRightIcon, DownloadIcon } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
+const products: { title: string, image: string }[] = [
+    { title: 'kemasan produk', image: '/hero/kemasan-produk.webp' },
+    { title: 'botol minuman', image: '/hero/botol-minuman.webp' },
+    { title: 'toples makanan', image: '/hero/toples-makanan.webp' },
+    { title: 'parfum & skincare', image: '/hero/parfum.webp' },
+    { title: 'essential oil', image: '/hero/essential-oil.webp' },
+]
+
+const calcFull: { txt: string, price: string }[] = [
+    { txt: 'Label minuman mulai dari', price: 'Rp525' },
+    { txt: 'Label makanan & snack mulai dari', price: 'Rp581' },
+    { txt: 'Label kosmetik & essential oil mulai dari', price: 'Rp453' },
+    { txt: 'Label kemasan mulai dari', price: 'Rp628' },
+]
+
+const calcSimple: { txt: string, price: string }[] = [
+    { txt: 'Label minuman mulai dari', price: 'Rp525' },
+    { txt: 'Label makanan mulai dari', price: 'Rp581' },
+    { txt: 'Label kosmetik mulai dari', price: 'Rp453' },
+    { txt: 'Label kemasan mulai dari', price: 'Rp628' },
+]
+
+// insert brand images from public/brands folder
+const brands: { alt: string, image: string }[] = [
+    { alt: 'alt', image: '/brands/alt.webp' },
+    { alt: 'aroomatic', image: '/brands/aroomatic.webp' },
+    { alt: 'atsiri', image: '/brands/atsiri.webp' },
+    { alt: 'bigroot', image: '/brands/bigroot.webp' },
+    { alt: 'catch', image: '/brands/catch.webp' },
+    { alt: 'clenz-glow', image: '/brands/clenz-glow.webp' },
+    { alt: 'cocco', image: '/brands/cocco.webp' },
+    { alt: 'common-grounds', image: '/brands/common-grounds.webp' },
+    { alt: 'esscentials', image: '/brands/esscentials.webp' },
+    { alt: 'gococo', image: '/brands/gococo.webp' },
+    { alt: 'hanvital', image: '/brands/hanvital.webp' },
+    { alt: 'kin-ally', image: '/brands/kin-ally.webp' },
+    { alt: 'klinbos', image: '/brands/klinbos.webp' },
+    { alt: 'lyvia', image: '/brands/lyvia.webp' },
+    { alt: 'maskit', image: '/brands/maskit.webp' },
+    { alt: 'melpona', image: '/brands/melpona.webp' },
+    { alt: 'mix-mix', image: '/brands/mix-mix.webp' },
+    { alt: 'nata', image: '/brands/nata.webp' },
+    { alt: 'raid-all', image: '/brands/raid-all.webp' },
+    { alt: 'rivya', image: '/brands/rivya.webp' },
+    { alt: 'rollover', image: '/brands/rollover.webp' },
+    { alt: 'titikkoma', image: '/brands/titikkoma.webp' },
+    { alt: 'ultra-sakti', image: '/brands/ultra-sakti.webp' },
+    { alt: 'yummy-bites', image: '/brands/yummy-bites.webp' },
+]
+
 export const Hero = () => {
-    const products: { title: string, image: string }[] = [
-        { title: 'kemasan produk', image: '/hero/kemasan-produk.webp' },
-        { title: 'botol minuman', image: '/hero/botol-minuman.webp' },
-        { title: 'toples makanan', image: '/hero/toples-makanan.webp' },
-        { title: 'parfum & skincare', image: '/hero/parfum.webp' },
-        { title: 'essential oil', image: '/hero/essential-oil.webp' },
-    ]
-
-    const calcFull: { txt: string, price: string }[] = [
-        { txt: 'Label minuman mulai dari', price: 'Rp525' },
-        { txt: 'Label makanan & snack mulai dari', price: 'Rp581' },
-        { txt: 'Label kosmetik & essential oil mulai dari', price: 'Rp453' },
-        { txt: 'Label kemasan mulai dari', price: 'Rp628' },
-    ]
-
-    const calcSimple: { txt: string, price: string }[] = [
-        { txt: 'Label minuman mulai dari', price: 'Rp525' },
-        { txt: 'Label makanan mulai dari', price: 'Rp581' },
-        { txt: 'Label kosmetik mulai dari', price: 'Rp453' },
-        { txt: 'Label kemasan mulai dari', price: 'Rp628' },
-    ]
-
-    // insert brand images from public/brands folder
-    const brands: { alt: string, image: string }[] = [
-        { alt: 'alt', image: '/brands/alt.webp' },
-        { alt: 'aroomatic', image: '/brands/aroomatic.webp' },
-        { alt: 'atsiri', image: '/brands/atsiri.webp' },
-        { alt: 'bigroot', image: '/brands/bigroot.webp' },
-        { alt: 'catch', image: '/brands/catch.webp' },
-        { alt: 'clenz-glow', image: '/brands/clenz-glow.webp' },
-        { alt: 'cocco', image: '/brands/cocco.webp' },
-        { alt: 'common-grounds', image: '/brands/common-grounds.webp' },
-        { alt: 'esscentials', image: '/brands/esscentials.webp' },
-        { alt: 'gococo', image: '/brands/gococo.webp' },
-        { alt: 'hanvital', image: '/brands/hanvital.webp' },
-        { alt: 'kin-ally', image: '/brands/kin-ally.webp' },
-        { alt: 'klinbos', image: '/brands/klinbos.webp' },
-        { alt: 'lyvia', image: '/brands/lyvia.webp' },
-        { alt: 'maskit', image: '/brands/maskit.webp' },
-        { alt: 'melpona', image: '/brands/melpona.webp' },
-        { alt: 'mix-mix', image: '/brands/mix-mix.webp' },
-        { alt: 'nata', image: '/brands/nata.webp' },
-        { alt: 'raid-all', image: '/brands/raid-all.webp' },
-        { alt: 'rivya', image: '/brands/rivya.webp' },
-        { alt: 'rollover', image: '/brands/rollover.webp' },
-        { alt: 'titikkoma', image: '/brands/titikkoma.webp' },
-        { alt: 'ultra-sakti', image: '/brands/ultra-sakti.webp' },
-        { alt: 'yummy-bites', image: '/brands/yummy-bites.webp' },
-    ]
-
     const [currentProduct, setCurrentProduct] = useState(products[0]);
-    const [currentCalc, setCurrentCalc] = useState(calcFull[0]);
+    const [calcIndex, setCalcIndex] = useState(0);
     const brandsViewportRef = useRef<HTMLDivElement | null>(null);
 
     const { width } = useWindowResize();
+    const calcItems = width > 0 && width < 768 ? calcSimple : calcFull;
+    const currentCalc = calcItems[calcIndex];
 
     useEffect(() => {
         const interval = setInterval(() => {
@@ -71,25 +73,10 @@ export const Hero = () => {
     }, []);
 
     useEffect(() => {
-        if (width < 768) {
-            setCurrentCalc(calcSimple[0]);
-        } else {
-            setCurrentCalc(calcFull[0]);
-        }
-    }, [width]);
-
-    useEffect(() => {
-        if (width < 768) {
         const interval = setInterval(() => {
-                setCurrentCalc(calcSimple[Math.floor(Math.random() * calcSimple.length)]);
-            }, 3000);
-            return () => clearInterval(interval);
-        } else {
-            const interval = setInterval(() => {
-                setCurrentCalc(calcFull[Math.floor(Math.random() * calcFull.length)]);
-            }, 3000);
-            return () => clearInterval(interval);
-        }
+            setCalcIndex(Math.floor(Math.random() * calcFull.length));
+        }, 3000);
+        return () => clearInterval(interval);
     }, []);
 
     // Carousel motion
