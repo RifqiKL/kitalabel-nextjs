@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check, ChevronDown, MessageCircle, Palette, ShoppingCart } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ProductGallery } from "./ProductGallery";
 import {
     LABEL_TIERS,
@@ -33,6 +33,31 @@ function limits(out: Packing, arah: Arah) {
     return { w: common ? 980 : 330, h: common ? 330 : 980 };
 }
 
+function availableMaterials(page: LabelPage) {
+    return (Object.keys(materials) as MaterialId[]).filter((id) => !(page.noPaper && id === "paper_white"));
+}
+
+function startFromQuery(page: LabelPage, params: URLSearchParams) {
+    const available = availableMaterials(page);
+    const materialParam = params.get("material");
+    const finishParam = params.get("finishing");
+    const width = Number(params.get("w"));
+    const height = Number(params.get("h"));
+    const quantity = Number(params.get("qty"));
+    const material = materialParam && available.includes(materialParam as MaterialId) ? materialParam as MaterialId : page.calc.material;
+    let lam: Finish = finishParam === "gloss" || finishParam === "matte" || finishParam === "none" ? finishParam : page.calc.lam;
+    if (material === "paper_white" && lam === "none") lam = "gloss";
+    const tier = (LABEL_TIERS as readonly number[]).includes(quantity);
+    return {
+        material,
+        lam,
+        w: width > 0 ? width : page.calc.w,
+        h: height > 0 ? height : page.calc.h,
+        qty: quantity >= 500 && tier ? quantity : 1000,
+        customQty: quantity >= 500 && !tier ? String(quantity) : "",
+    };
+}
+
 function Pick({ label, value, open, onToggle, children }: { label: string; value: string; open: boolean; onToggle: () => void; children: ReactNode }) {
     return (
         <div className="relative">
@@ -48,45 +73,24 @@ function Pick({ label, value, open, onToggle, children }: { label: string; value
 
 export function LabelProduct({ page }: { page: LabelPage }) {
     const params = useSearchParams();
-    const available = (Object.keys(materials) as MaterialId[]).filter((id) => !(page.noPaper && id === "paper_white"));
+    const available = availableMaterials(page);
+    const start = startFromQuery(page, params);
     const [shape, setShape] = useState<Shape>(page.calc.shape);
-    const [w, setW] = useState(page.calc.w);
-    const [h, setH] = useState(page.calc.h);
-    const [material, setMaterial] = useState<MaterialId>(page.calc.material);
-    const [lam, setLam] = useState<Finish>(page.calc.lam);
+    const [w, setW] = useState(start.w);
+    const [h, setH] = useState(start.h);
+    const [material, setMaterial] = useState<MaterialId>(start.material);
+    const [lam, setLam] = useState<Finish>(start.lam);
     const [out, setOut] = useState<Packing>(page.calc.out);
     const [arah, setArah] = useState<Arah>(page.calc.arah);
     const [varian, setVarian] = useState(page.calc.varian);
     const [customVarian, setCustomVarian] = useState("6");
-    const [qty, setQty] = useState(1000);
-    const [customQty, setCustomQty] = useState("");
+    const [qty, setQty] = useState(start.qty);
+    const [customQty, setCustomQty] = useState(start.customQty);
     const [open, setOpen] = useState<string | null>(null);
     const [table, setTable] = useState<PriceTable | null>(null);
     const [customTable, setCustomTable] = useState<PriceTable | null>(null);
     const [loading, setLoading] = useState(true);
-    const applied = useRef(false);
-
-    useEffect(() => {
-        if (applied.current) return;
-        applied.current = true;
-        const nextMaterial = params.get("material");
-        const nextFinish = params.get("finishing");
-        const nextW = Number(params.get("w"));
-        const nextH = Number(params.get("h"));
-        const nextQty = Number(params.get("qty"));
-        if (nextMaterial && available.includes(nextMaterial as MaterialId)) setMaterial(nextMaterial as MaterialId);
-        if (nextFinish === "gloss" || nextFinish === "matte" || nextFinish === "none") setLam(nextFinish);
-        if (nextW > 0) setW(nextW);
-        if (nextH > 0) setH(nextH);
-        if (nextQty >= 500) {
-            if ((LABEL_TIERS as readonly number[]).includes(nextQty)) setQty(nextQty);
-            else setCustomQty(String(nextQty));
-        }
-    }, [available, params]);
-
-    useEffect(() => {
-        if (material === "paper_white" && lam === "none") setLam("gloss");
-    }, [lam, material]);
+    const finish: Finish = material === "paper_white" && lam === "none" ? "gloss" : lam;
 
     const variants = varian === "custom" ? Number(customVarian) : Number(varian);
     const currentQty = customQty ? Number(customQty) : qty;
@@ -100,15 +104,10 @@ export function LabelProduct({ page }: { page: LabelPage }) {
         return "";
     })();
 
-    const spec = useMemo(() => ({ shape, w, h, material, lam, out, arah, varian, variants }), [arah, h, lam, material, out, shape, varian, variants, w]);
+    const spec = useMemo(() => ({ shape, w, h, material, lam: finish, out, arah, varian, variants }), [arah, finish, h, material, out, shape, varian, variants, w]);
 
     useEffect(() => {
-        if (error) {
-            setTable(null);
-            setCustomTable(null);
-            setLoading(false);
-            return;
-        }
+        if (error) return;
         const controller = new AbortController();
         const timer = window.setTimeout(async () => {
             setLoading(true);
@@ -138,31 +137,33 @@ export function LabelProduct({ page }: { page: LabelPage }) {
     const quoteFor = (amount: number): Quote | null => readQuote(customQty && amount === currentQty && !(LABEL_TIERS as readonly number[]).includes(amount) ? customTable : table, amount);
     const current = error ? null : quoteFor(currentQty);
     const bulk = error ? null : readQuote(table, 5000);
-    const finishName = finishes.find((item) => item.id === lam)?.name ?? "Gloss";
+    const busy = !error && loading;
+    const finishName = finishes.find((item) => item.id === finish)?.name ?? "Gloss";
     const packName = packings.find((item) => item.id === out)?.name ?? "Sheet";
     const materialName = materials[material].name;
     const varianLabel = varian === "custom" ? `${customVarian || "6"} desain` : `${varian} desain`;
     const summary = `${shape} ${w}×${h} mm, ${materialName}, ${finishName}, ${packName}${out === "roll" ? ` (${directions.find((item) => item.id === arah)?.name})` : ""}, ${varianLabel}, ${currentQty.toLocaleString("id-ID")} pcs`;
     const orderText = `Halo tim KitaLabel, saya mau pesan ${page.name}. ${summary}.`;
     const consult = waLink(`Halo tim KitaLabel, saya mau konsultasi ${page.name} dengan bahan ${materialName}.`);
-    const priceText = loading ? "Menghitung harga…" : current?.masked ? "Hubungi sales" : current ? rp(current.total) : "—";
-    const perText = loading ? "—" : current?.masked ? "Hubungi sales" : current ? `${rp(current.perPcs)}/pcs` : "—";
+    const priceText = busy ? "Menghitung harga…" : current?.masked ? "Hubungi sales" : current ? rp(current.total) : "—";
+    const perText = busy ? "—" : current?.masked ? "Hubungi sales" : current ? `${rp(current.perPcs)}/pcs` : "—";
 
     const chooseMaterial = (id: MaterialId) => {
         setMaterial(id);
+        if (id === "paper_white" && lam === "none") setLam("gloss");
         document.getElementById("calc")?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
 
     return (
         <>
-            <section className="mt-6 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-10 max-[980px]:grid-cols-1 max-[980px]:gap-6">
+            <section className="mx-auto w-full max-w-[1280px] mt-6 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-10 max-[980px]:grid-cols-1 max-[980px]:gap-6">
                 <ProductGallery shots={page.gallery} />
                 <div>
                     <h1 className="text-[clamp(30px,3.2vw,44px)] leading-[1.12] font-bold tracking-[-1.2px]">{page.title}</h1>
                     <p className="mt-3 text-[16px] leading-[25px] text-[#333]">{page.lead}</p>
                     <div className="mt-4" aria-live="polite">
-                        {loading || !current ? (
-                            <p className="text-sm text-[#62666D]">{loading ? "Menghitung harga…" : "Harga belum tersedia"}</p>
+                        {busy || !current ? (
+                            <p className="text-sm text-[#62666D]">{busy ? "Menghitung harga…" : "Harga belum tersedia"}</p>
                         ) : current.masked ? (
                             <p className="text-[28px] font-bold">Hubungi sales</p>
                         ) : (
@@ -219,7 +220,7 @@ export function LabelProduct({ page }: { page: LabelPage }) {
                         <div className="mt-3 grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
                             <Pick label="Bahan" value={materialName} open={open === "bahan"} onToggle={() => setOpen(open === "bahan" ? null : "bahan")}>
                                 {available.map((id) => (
-                                    <button key={id} type="button" onClick={() => { setMaterial(id); setOpen(null); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#F7F7F7]">
+                                    <button key={id} type="button" onClick={() => { setMaterial(id); if (id === "paper_white" && lam === "none") setLam("gloss"); setOpen(null); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#F7F7F7]">
                                         <Image src={materials[id].image} alt="" width={28} height={28} className="size-7 rounded-full object-cover" />
                                         {materials[id].name}
                                     </button>
@@ -276,7 +277,7 @@ export function LabelProduct({ page }: { page: LabelPage }) {
                                     <button key={tier} type="button" role="radio" aria-checked={!customQty && qty === tier} onClick={() => { setCustomQty(""); setQty(tier); }} className={`relative rounded-2xl border px-2 py-2.5 text-left ${!customQty && qty === tier ? "border-[#FF8A00] bg-[#FFF6EB]" : "border-[#EDEDED]"}`}>
                                         {tier === 5000 && quote && !quote.masked && <span className="absolute -top-2 right-2 rounded-full bg-[#0B7A3B] px-1.5 py-0.5 text-[10px] font-semibold text-white">Paling hemat</span>}
                                         <span className="block text-[13px] font-semibold">{tier.toLocaleString("id-ID")} pcs</span>
-                                        <span className="block text-[11px] text-[#62666D]">{loading ? "—" : quote?.masked ? "Hubungi sales" : quote ? `${rp(quote.perPcs)}/pcs` : "—"}</span>
+                                        <span className="block text-[11px] text-[#62666D]">{busy || error ? "—" : quote?.masked ? "Hubungi sales" : quote ? `${rp(quote.perPcs)}/pcs` : "—"}</span>
                                     </button>
                                 );
                             })}
@@ -321,7 +322,7 @@ export function LabelProduct({ page }: { page: LabelPage }) {
                 </div>
             </section>
 
-            <section className="mt-16 grid grid-cols-2 gap-8 max-[860px]:grid-cols-1">
+            <section className="mx-auto w-full max-w-[1280px] mt-16 grid grid-cols-2 gap-8 max-[860px]:grid-cols-1">
                 <div>
                     <h2 className="text-[28px] font-bold tracking-[-0.6px]">Spesifikasi pesananmu</h2>
                     <dl className="mt-4 overflow-hidden rounded-[20px] border border-[#EDEDED]">
@@ -355,7 +356,7 @@ export function LabelProduct({ page }: { page: LabelPage }) {
                 </div>
             </section>
 
-            <section className="mt-16">
+            <section className="mx-auto w-full max-w-[1280px] mt-16">
                 <p className="text-sm font-medium text-[#62666D]">Bahan</p>
                 <h2 className="mt-1 text-[28px] font-bold tracking-[-0.6px]">Bahan yang kami rekomendasikan.</h2>
                 <div className="mt-5 grid grid-cols-2 gap-3 max-[760px]:grid-cols-1">
