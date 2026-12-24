@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { ArrowRight, Check, FileCheck, FlaskConical, Ruler, Truck, Upload, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 
 const steps: { icon: LucideIcon, label: string, title: string, text: string, delay: string, lineDelay: string }[] = [
     { icon: Ruler, label: "Langkah 1", title: "Pilih bahan & ukuran", text: "Harga langsung terlihat.", delay: "delay-0", lineDelay: "after:delay-0" },
@@ -128,7 +129,7 @@ export const CaraPesan = () => {
                 })}
             </ol>
 
-            <a
+            <Link
                 href="/produk/cetak-sampel"
                 className="group mx-auto mt-7 flex max-w-[560px] items-center gap-3.5 rounded-full bg-white py-2.5 pr-3.5 pl-2.5 text-[15px] text-black transition-shadow duration-200 hover:shadow-[0_14px_28px_-20px_rgba(143,76,0,0.6)] max-[760px]:rounded-[20px] max-[760px]:text-sm"
             >
@@ -137,7 +138,7 @@ export const CaraPesan = () => {
                 </span>
                 <span className="flex-1 text-left"><b>Belum yakin?</b> Pesan Cetak Sampel dulu.</span>
                 <ArrowRight aria-hidden="true" strokeWidth={1.8} className="size-5 shrink-0 transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] group-hover:translate-x-[3px] motion-reduce:transition-none" />
-            </a>
+            </Link>
         </section>
     )
 }

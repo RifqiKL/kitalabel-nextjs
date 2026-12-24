@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Field } from "@/components/ui/field";
-import { loginSchema, type LoginSchema } from "../models/login";
+import { loginSchema, type LoginSchema } from "@/models/login";
 
 export default function LoginPage() {
     const [showPassword, setShowPassword] = useState(false);
