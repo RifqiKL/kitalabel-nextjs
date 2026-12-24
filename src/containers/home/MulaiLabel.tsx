@@ -128,7 +128,7 @@ export const MulaiLabel = () => {
                         className={`absolute opacity-0 motion-reduce:opacity-100 ${tile.place} ${tile.size}`}
                         style={{ transform: "translate(calc(-50% + var(--px, 0px)), calc(-50% + var(--py, 0px)))" }}
                     >
-                        <Image src={tile.src} alt="" width={168} height={168} className="size-full object-contain" style={{ transform: `rotate(${tile.rotate})` }} />
+                        <Image src={tile.src} loading="lazy" alt="" width={168} height={168} className="size-full object-contain" style={{ transform: `rotate(${tile.rotate})` }} />
                     </div>
                 ))}
             </div>
