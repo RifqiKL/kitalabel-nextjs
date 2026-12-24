@@ -1,6 +1,7 @@
 "use client";
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { cn } from "cn";
 import { FileCheck, Headset, Layers, Ruler, Truck, Wallet, type LucideIcon } from "lucide-react";
 import React, { useRef } from "react";
 
@@ -42,7 +43,10 @@ const fallbackIcons = [Wallet, Layers, Ruler, FileCheck, Headset, Truck];
 
 export type FaqItem = { q: string; a: string; icon?: LucideIcon };
 
-export const Faq = ({ items = faqItems }: { items?: FaqItem[] }) => {
+export const Faq = ({
+    items = faqItems,
+    className = ""
+}: { items?: FaqItem[], className?: string }) => {
     const sectionRef = useRef<HTMLElement | null>(null);
 
     const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
@@ -54,7 +58,7 @@ export const Faq = ({ items = faqItems }: { items?: FaqItem[] }) => {
 
 
     return (
-        <section className="mx-6 mt-24">
+        <section className={cn("mt-24", className)}>
             <section
                 ref={sectionRef}
                 aria-labelledby="faq-heading"

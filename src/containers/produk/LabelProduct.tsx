@@ -322,7 +322,7 @@ export function LabelProduct({ page }: { page: LabelPage }) {
                 </div>
             </section>
 
-            <section className="mx-auto w-full max-w-[1280px] mt-16 grid grid-cols-2 gap-8 max-[860px]:grid-cols-1">
+            <section className="mx-auto w-full max-w-[1280px] mt-16 grid grid-cols-2 gap-8 max-[860px]:grid-cols-1 px-4 md:px-6">
                 <div>
                     <h2 className="text-[28px] font-bold tracking-[-0.6px]">Spesifikasi pesananmu</h2>
                     <dl className="mt-4 overflow-hidden rounded-[20px] border border-[#EDEDED]">

@@ -20,7 +20,7 @@ export default function Home() {
       <Skala />
       <CeritaPelanggan />
       <CaraPesan />
-      <Faq />
+      <Faq className="px-4 md:px-6" />
       <MulaiLabel />
     </div>
   );
