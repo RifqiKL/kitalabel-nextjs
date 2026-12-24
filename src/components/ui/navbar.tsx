@@ -15,15 +15,15 @@ import {
 import { Button } from "./button";
 
 const products = [
-  { title: "Label Makanan & Snack", description: "Buat toples, pouch, sampai box" },
-  { title: "Label Minuman", description: "Aman di kulkas, tahan embun" },
-  { title: "Label Kosmetik & Essential Oil", description: "Dari jar krim sampai botol 10 ml" },
-  { title: "Label Obat & Suplemen", description: "Aturan pakai tetap jelas dibaca" },
-  { title: "Label Kimia & Rumah Tangga", description: "Sabun cuci, pupuk, dan pembersih" },
-  { title: "Label Kemasan", description: "Untuk box, kaleng, dan segel" },
-  { title: "Label Barcode", description: "Gampang di-scan di kasir" },
-  { title: "Mesin Labelling", description: "Nempel label jadi cepat dan rapi" },
-  { title: "Standing Pouch", description: "Sudah termasuk cetak desainmu" },
+  { title: "Label Makanan & Snack", description: "Buat toples, pouch, sampai box", href: "/produk/label-makanan", image: "/produk/menu/makanan.webp" },
+  { title: "Label Minuman", description: "Aman di kulkas, tahan embun", href: "/produk/label-minuman", image: "/produk/menu/minuman.webp" },
+  { title: "Label Kosmetik & Essential Oil", description: "Dari jar krim sampai botol 10 ml", href: "/produk/label-kosmetik", image: "/produk/menu/kosmetik.webp" },
+  { title: "Label Obat & Suplemen", description: "Aturan pakai tetap jelas dibaca", href: "/produk/label-obat", image: "/produk/menu/obat.webp" },
+  { title: "Label Kimia & Rumah Tangga", description: "Sabun cuci, pupuk, dan pembersih", href: "/produk/label-bahan-kimia", image: "/produk/menu/kimia.webp" },
+  { title: "Label Kemasan", description: "Untuk box, kaleng, dan segel", href: "/produk/label-kemasan", image: "/produk/menu/kemasan.webp" },
+  { title: "Label Barcode", description: "Gampang di-scan di kasir", href: "/produk/label-barcode", image: "/produk/menu/barcode.webp" },
+  { title: "Mesin Labelling", description: "Nempel label jadi cepat dan rapi", href: "/produk/mesin-labelling", image: "/produk/menu/mesin.webp" },
+  { title: "Standing Pouch", description: "Sudah termasuk cetak desainmu", href: "/produk/standing-pouch", image: "/produk/menu/standing-pouch.webp" },
 ];
 
 const menuLinks: Record<string, { title: string; description: string; href?: string }[]> = {
@@ -115,13 +115,13 @@ function Navbar() {
           </Button>
         </div>
 
-        {openMenu === "Produk" && <div onMouseLeave={() => setOpenMenu(null)} className="absolute left-3 right-3 top-[calc(100%+6px)] z-50 max-h-[calc(100vh-90px)] overflow-y-auto rounded-[22px] border border-gray-200 bg-white p-5 shadow-[0_16px_48px_rgba(0,0,0,0.15)] sm:left-5 sm:right-5 sm:p-6 lg:p-7">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_300px]">
+        {openMenu === "Produk" && <div onMouseLeave={() => setOpenMenu(null)} className="absolute left-3 right-3 top-[calc(100%+6px)] z-50 max-h-[calc(100vh-90px)] overflow-y-auto rounded-[22px] border border-gray-200 bg-white py-6 shadow-[0_16px_48px_rgba(0,0,0,0.15)] sm:left-5 sm:right-5 lg:py-7">
+          <div className="mx-auto grid w-full max-w-[1512px] gap-6 px-7 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0">
               <p className="mb-4 pl-1 text-[11px] font-medium uppercase tracking-[0.06em] text-gray-500">Pilih yang cocok buat produkmu</p>
               <div className="grid gap-1 sm:grid-cols-2 xl:grid-cols-3">
-                {products.map((product) => <Link key={product.title} href="/produk" onClick={() => setOpenMenu(null)} className="group flex min-w-0 items-center gap-3 rounded-xl p-2 transition hover:bg-gray-50">
-                  <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[15px] bg-gray-100"><Image src="/navbar/makanan.webp" alt="" width={56} height={56} className="size-full object-contain" /></span>
+                {products.map((product) => <Link key={product.title} href={product.href} onClick={() => setOpenMenu(null)} className="group flex min-w-0 items-center gap-3 rounded-xl p-2 transition hover:bg-gray-50">
+                  <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[15px] bg-gray-100"><Image src={product.image} alt="" width={56} height={56} className="size-full object-contain" /></span>
                   <span className="min-w-0"><span className="block text-[13px] font-semibold leading-5 text-gray-950">{product.title}</span><span className="block text-xs leading-[18px] text-gray-500">{product.description}</span></span>
                 </Link>)}
               </div>
@@ -142,8 +142,15 @@ function Navbar() {
           </div>
         </div>}
 
-        {openMenu && openMenu !== "Produk" && menuLinks[openMenu] && <div onMouseLeave={() => setOpenMenu(null)} className="absolute left-1/2 top-[calc(100%+6px)] z-50 w-[min(580px,calc(100vw-32px))] -translate-x-1/2 rounded-[20px] border border-gray-200 bg-white p-5 shadow-xl">
-          <p className="mb-3 text-[11px] font-medium uppercase tracking-wider text-gray-500">Jelajahi {openMenu.toLowerCase()}</p><div className="grid gap-2 sm:grid-cols-2">{menuLinks[openMenu].map((item) => <Link key={item.title} href={item.href ?? "/produk"} onClick={() => setOpenMenu(null)} className="rounded-xl p-3 hover:bg-gray-50"><span className="block text-sm font-semibold">{item.title}</span><span className="text-xs text-gray-500">{item.description}</span></Link>)}</div>
+        {(openMenu === "Material" || openMenu === "Jenis Bisnis") && menuLinks[openMenu] && <div onMouseLeave={() => setOpenMenu(null)} className="absolute left-3 right-3 top-[calc(100%+6px)] z-50 rounded-[22px] border border-gray-200 bg-white py-6 shadow-[0_16px_48px_rgba(0,0,0,0.15)] sm:left-5 sm:right-5">
+          <div className="mx-auto w-full max-w-[1512px] px-7">
+            <p className="mb-3 text-[11px] font-medium uppercase tracking-wider text-gray-500">Jelajahi {openMenu.toLowerCase()}</p>
+            <div className="grid max-w-[580px] gap-2 sm:grid-cols-2">{menuLinks[openMenu].map((item) => <Link key={item.title} href={item.href ?? "/produk"} onClick={() => setOpenMenu(null)} className="rounded-xl p-3 hover:bg-gray-50"><span className="block text-sm font-semibold">{item.title}</span><span className="text-xs text-gray-500">{item.description}</span></Link>)}</div>
+          </div>
+        </div>}
+
+        {openMenu === "Lainnya" && menuLinks.Lainnya && <div onMouseLeave={() => setOpenMenu(null)} className="absolute left-1/2 top-[calc(100%+6px)] z-50 w-[min(580px,calc(100vw-32px))] -translate-x-1/2 rounded-[20px] border border-gray-200 bg-white p-5 shadow-xl">
+          <p className="mb-3 text-[11px] font-medium uppercase tracking-wider text-gray-500">Jelajahi lainnya</p><div className="grid gap-2 sm:grid-cols-2">{menuLinks.Lainnya.map((item) => <Link key={item.title} href={item.href ?? "/produk"} onClick={() => setOpenMenu(null)} className="rounded-xl p-3 hover:bg-gray-50"><span className="block text-sm font-semibold">{item.title}</span><span className="text-xs text-gray-500">{item.description}</span></Link>)}</div>
         </div>}
 
         {mobileOpen && <div className="absolute left-3 right-3 top-[calc(100%+6px)] z-50 rounded-[20px] border border-gray-200 bg-white p-4 shadow-xl sm:hidden">

@@ -38,8 +38,11 @@ const faqItems: { q: string, a: string, icon: LucideIcon }[] = [
 ]
 
 const iconTints = ['bg-[#FFE6CC]', 'bg-[#E4E7FF]', 'bg-[#FFF1C7]', 'bg-[#DDF1E4]', 'bg-[#FFE1E7]', 'bg-[#DCEEFB]'];
+const fallbackIcons = [Wallet, Layers, Ruler, FileCheck, Headset, Truck];
 
-export const Faq = () => {
+export type FaqItem = { q: string; a: string; icon?: LucideIcon };
+
+export const Faq = ({ items = faqItems }: { items?: FaqItem[] }) => {
     const sectionRef = useRef<HTMLElement | null>(null);
 
     const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
@@ -85,8 +88,8 @@ export const Faq = () => {
                         </div>
 
                         <Accordion className="w-full max-w-[884px] gap-3">
-                            {faqItems.map((item, i) => {
-                                const Icon = item.icon;
+                            {items.map((item, i) => {
+                                const Icon = item.icon ?? fallbackIcons[i % fallbackIcons.length];
                                 return (
                                     <AccordionItem
                                         key={item.q}
