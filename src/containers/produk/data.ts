@@ -91,6 +91,8 @@ export type LabelProduct = {
     mats: string[];
     calc: LabelCalcDefaults;
     faq: FaqCopy[];
+    cardColor: string;
+    cardImage: string;
 };
 
 export type MesinModel = {
@@ -115,6 +117,8 @@ export type MesinProduct = {
     models: MesinModel[];
     note: string;
     faq: FaqCopy[];
+    cardColor: string;
+    cardImage: string;
 };
 
 export type PouchBahan = "ALU" | "VMPET" | "Transparent";
@@ -134,6 +138,8 @@ export type PouchProduct = {
     ukuran: { id: PouchUkuran; sub: string }[];
     prices: Record<`${PouchBahan}|${PouchUkuran}`, number>;
     faq: FaqCopy[];
+    cardColor: string;
+    cardImage: string;
 };
 
 export type Produk = LabelProduct | MesinProduct | PouchProduct;
@@ -166,6 +172,8 @@ export const produkPages: Produk[] = [
         uses: ["Kue kering dan camilan", "Sambal, selai, dan madu", "Keripik dan snack kiloan", "Frozen food dan katering"],
         mats: ["Film White", "Paper White"],
         calc: { shape: "Rectangle", w: 70, h: 90, material: "film_white", lam: "gloss", out: "sheet", arah: "arah_3", varian: "1" },
+        cardColor: "#FFE6CC",
+        cardImage: "/produk-lain/makanan.webp",
     }),
     label({
         slug: "label-minuman",
@@ -183,6 +191,8 @@ export const produkPages: Produk[] = [
         uses: ["Jus dan cold-pressed", "Kopi susu botolan", "Minuman herbal"],
         mats: ["Film White", "Film Transparan"],
         calc: { shape: "Rectangle", w: 60, h: 90, material: "film_white", lam: "gloss", out: "sheet", arah: "arah_3", varian: "1" },
+        cardColor: "#E4E7FF",
+        cardImage: "/produk-lain/minuman.webp",
     }),
     label({
         slug: "label-kosmetik",
@@ -202,6 +212,8 @@ export const produkPages: Produk[] = [
         uses: ["Krim dan body butter", "Serum dan toner", "Sabun dan body scrub", "Essential oil dan parfum"],
         mats: ["Film White", "Film Silver"],
         calc: { shape: "Rectangle", w: 80, h: 50, material: "film_white", lam: "matte", out: "sheet", arah: "arah_3", varian: "1" },
+        cardColor: "#FFF1C7",
+        cardImage: "/produk-lain/kosmetik.webp",
     }),
     label({
         slug: "label-obat",
@@ -219,6 +231,8 @@ export const produkPages: Produk[] = [
         uses: ["Suplemen dan vitamin", "Jamu dan herbal", "Produk kesehatan"],
         mats: ["Paper White", "Film White"],
         calc: { shape: "Rectangle", w: 90, h: 50, material: "paper_white", lam: "matte", out: "sheet", arah: "arah_3", varian: "1" },
+        cardColor: "#DDF1E4",
+        cardImage: "/produk-lain/obat.webp",
     }),
     label({
         slug: "label-bahan-kimia",
@@ -234,6 +248,8 @@ export const produkPages: Produk[] = [
         uses: ["Pupuk dan kompos", "Cairan pembersih", "Produk perawatan rumah"],
         mats: ["Film White", "Film Transparan"],
         calc: { shape: "Rectangle", w: 80, h: 100, material: "film_white", lam: "gloss", out: "sheet", arah: "arah_3", varian: "1" },
+        cardColor: "#FFE1E7",
+        cardImage: "/produk-lain/kimia.webp",
     }),
     label({
         slug: "label-kemasan",
@@ -251,6 +267,8 @@ export const produkPages: Produk[] = [
         uses: ["Tutup kaleng dan jar", "Segel box", "Kemasan hadiah"],
         mats: ["Film White", "Film Silver", "Paper White"],
         calc: { shape: "Circle", w: 80, h: 80, material: "film_white", lam: "gloss", out: "sheet", arah: "arah_3", varian: "1" },
+        cardColor: "#DCEEFB",
+        cardImage: "/produk-lain/kemasan.webp",
     }),
     label({
         slug: "label-barcode",
@@ -266,6 +284,8 @@ export const produkPages: Produk[] = [
         uses: ["Barcode retail", "QR ke website atau katalog", "Label info dan komposisi"],
         mats: ["Paper White", "Film White"],
         calc: { shape: "Rectangle", w: 50, h: 30, material: "paper_white", lam: "matte", out: "roll", arah: "arah_3", varian: "1" },
+        cardColor: "#FFE6CC",
+        cardImage: "/produk-lain/barcode.webp",
     }),
     {
         kind: "mesin",
@@ -296,6 +316,8 @@ export const produkPages: Produk[] = [
             { q: "Untuk apa Date Coder dan sensor transparan?", a: "Date Coder mencetak tanggal pada label. Sensor label transparan membantu mesin membaca label bening." },
             { q: "Apakah bisa konsultasi sebelum beli?", a: "Bisa. Kirim pesan lewat tombol di atas dan tim kami bantu memilih model yang sesuai produkmu." },
         ],
+        cardColor: "#DDF1E4",
+        cardImage: "/produk-lain/mesin-labelling.webp",
     },
     {
         kind: "pouch",
@@ -337,6 +359,8 @@ export const produkPages: Produk[] = [
             { q: "Bahan mana yang cocok?", a: "ALU dan VMPET melindungi isi dari cahaya, Transparent memperlihatkan isi produk. Tim kami bisa bantu memilih sesuai produkmu." },
             { q: "Perlu label terpisah?", a: "Tidak perlu: desainmu dicetak langsung di pouch." },
         ],
+        cardColor: "#FFE1E7",
+        cardImage: "/produk-lain/standing-pouch.webp",
     },
 ];
 
