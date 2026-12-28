@@ -1,0 +1,368 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element */
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import {
+    ArrowRight, Box, Check, ChevronLeft, ChevronRight, Copy, Download,
+    LoaderCircle, Redo2, SlidersHorizontal, Trash2, Undo2, X,
+} from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { useDesignEditor, useEditorState } from "@/hooks/useDesignEditor";
+import type { DesignEditor } from "@/lib/design-editor";
+import { fetchPrices, readQuote } from "@/containers/produk/price";
+import { rp } from "@/containers/produk/data";
+import { createDocument, DEFAULT_SPEC, type DesignDocument, type LabelSpec } from "@/models/design-studio";
+import { GOOGLE_FONTS_URL } from "./data";
+import { SpecificationDialog } from "./SpecificationDialog";
+import { PANELS, StudioSidebar, type Panel } from "./StudioSidebar";
+import { PropertiesPanel } from "./PropertiesPanel";
+import { StudioCanvas } from "./StudioCanvas";
+import { ExportDialog } from "./ExportDialog";
+import { WebcamDialog } from "./WebcamDialog";
+import "./design-studio.css";
+
+const PreviewDialog = dynamic(() => import("./PreviewDialog"), {
+    ssr: false,
+    loading: () => <Modal title="Preview kemasan"><p className="p-6 text-sm">Memuat preview…</p></Modal>,
+});
+
+export default function DesignStudio() {
+    const { editor, draft, setDraft, error, saveStatus } = useDesignEditor();
+    const [started, setStarted] = useState(false);
+
+    if (error) return <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6"><p role="alert">{error}</p><button className="rounded border px-4 py-2" onClick={() => window.location.reload()}>Coba lagi</button></div>;
+    if (!editor) return <div role="status" className="flex min-h-dvh items-center justify-center gap-2 text-sm text-neutral-500"><LoaderCircle className="size-5 animate-spin" /> Memuat Design Studio…</div>;
+
+    const start = async (doc: DesignDocument) => {
+        await editor.loadDocument(doc, true);
+        if (editor.getSnapshot().message?.kind !== "error") {
+            setStarted(true);
+            setDraft(null);
+        }
+    };
+
+    return (
+        <>
+            <link rel="stylesheet" href={GOOGLE_FONTS_URL} precedence="default" />
+            <StudioEditor editor={editor} started={started} saveStatus={saveStatus} />
+            {!started && (
+                <div className="ds-root ds-initial">
+                    <SpecificationDialog
+                        initial={DEFAULT_SPEC}
+                        draft={!!draft}
+                        onResume={draft ? () => { void start(draft); } : undefined}
+                        onSubmit={(spec) => { void start(createDocument(spec)); }}
+                    />
+                </div>
+            )}
+        </>
+    );
+}
+
+type Menu = "File" | "Edit" | "View" | null;
+
+type MenuItemOptions = { disabled?: boolean; checked?: boolean; shortcut?: string };
+
+function MenuItem({ label, action, onClose, disabled, checked, shortcut }: MenuItemOptions & {
+    label: string;
+    action: () => void;
+    onClose: () => void;
+}) {
+    return (
+        <button type="button" role={checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={checked}
+            disabled={disabled} className="ds-menu-item" onClick={() => { onClose(); action(); }}>
+            <span className="flex items-center gap-2">{checked !== undefined && <Check className={`size-3.5 ${checked ? "" : "invisible"}`} />}{label}</span>
+            {shortcut && <span className="ml-4 text-[10px] text-neutral-400">{shortcut}</span>}
+        </button>
+    );
+}
+
+function StudioEditor({ editor, started, saveStatus }: { editor: DesignEditor; started: boolean; saveStatus: string }) {
+    const state = useEditorState(editor);
+    const [panel, setPanel] = useState<Panel | null>("text");
+    const [properties, setProperties] = useState(true);
+    const [menu, setMenu] = useState<Menu>(null);
+    const [dialog, setDialog] = useState<"spec" | "export" | "preview" | "webcam" | "help" | "print" | null>(null);
+    const [confirmation, setConfirmation] = useState<{ title: string; action: () => void } | null>(null);
+    const [context, setContext] = useState<{ x: number; y: number } | null>(null);
+    const [price, setPrice] = useState<{ key: string; text: string } | null>(null);
+    const importInput = useRef<HTMLInputElement>(null);
+    const spec = state.doc.spec;
+    const variant = state.doc.variants[state.doc.active];
+    const specKey = JSON.stringify(spec);
+
+    useEffect(() => {
+        if (!started) return;
+        const controller = new AbortController();
+        const current = JSON.parse(specKey) as LabelSpec;
+        fetchPrices({ ...current, varian: "default" }, current.quantity, controller.signal).then((table) => {
+            if (controller.signal.aborted) return;
+            const quote = readQuote(table, current.quantity);
+            setPrice({ key: specKey, text: quote ? (quote.masked ? "Hubungi sales" : rp(quote.total)) : "Harga belum tersedia" });
+        }).catch(() => {
+            if (!controller.signal.aborted) setPrice({ key: specKey, text: "Harga belum tersedia" });
+        });
+        return () => controller.abort();
+    }, [specKey, started]);
+
+    const confirm = (title: string, action: () => void) => setConfirmation({ title, action });
+
+    useEffect(() => {
+        if (!started) return;
+        const onKey = (e: KeyboardEvent) => {
+            const target = e.target instanceof Element ? e.target : null;
+            if (dialog || confirmation || document.querySelector("dialog[open]")) return;
+            if (target?.closest("input, textarea, select, [contenteditable='true']") || editor.canvas.getActiveObject()?.isEditing) return;
+            const mod = e.ctrlKey || e.metaKey;
+            const key = e.key.toLowerCase();
+            let handled = true;
+            if (mod && key === "z") {
+                if (e.shiftKey) void editor.redo(); else void editor.undo();
+            } else if (mod && key === "y") void editor.redo();
+            else if (mod && key === "c") editor.copy();
+            else if (mod && key === "x") void editor.cut();
+            else if (mod && key === "v") {
+                // Allow the paste event to handle files from the system clipboard.
+                handled = false;
+            } else if (mod && key === "d") void editor.duplicate();
+            else if (mod && key === "a") editor.selectAll();
+            else if (mod && key === "g") {
+                if (e.shiftKey) void editor.ungroup(); else void editor.group();
+            } else if (mod && key === "s") void editor.saveFile();
+            else if (key === "delete" || key === "backspace") void editor.deleteSelected();
+            else if (key.startsWith("arrow") && editor.canvas.getActiveObject()) {
+                const step = e.shiftKey ? 1 : 0.1;
+                void editor.nudge(key === "arrowleft" ? -step : key === "arrowright" ? step : 0, key === "arrowup" ? -step : key === "arrowdown" ? step : 0);
+            } else if (key === "escape") {
+                editor.setDrawing(false);
+                editor.canvas.discardActiveObject();
+                editor.canvas.requestRenderAll();
+                setContext(null);
+                setMenu(null);
+            } else handled = false;
+            if (handled) e.preventDefault();
+        };
+        const onPaste = (e: ClipboardEvent) => {
+            const target = e.target instanceof Element ? e.target : null;
+            if (dialog || confirmation || target?.closest("input, textarea, select, [contenteditable='true']") || editor.canvas.getActiveObject()?.isEditing) return;
+            const files = Array.from(e.clipboardData?.files ?? []);
+            e.preventDefault();
+            if (files.length) void editor.uploadFiles(files);
+            else void editor.paste();
+        };
+        window.addEventListener("keydown", onKey);
+        window.addEventListener("paste", onPaste);
+        return () => {
+            window.removeEventListener("keydown", onKey);
+            window.removeEventListener("paste", onPaste);
+        };
+    }, [editor, started, dialog, confirmation]);
+
+    useEffect(() => {
+        const close = (e: PointerEvent) => {
+            const target = e.target as HTMLElement;
+            if (!target.closest("[data-studio-menu]")) setMenu(null);
+            if (!target.closest("[data-context-menu]")) setContext(null);
+        };
+        window.addEventListener("pointerdown", close);
+        return () => window.removeEventListener("pointerdown", close);
+    }, []);
+
+    useEffect(() => {
+        if (!state.message || state.message.kind === "error") return;
+        const timer = window.setTimeout(() => editor.dismissMessage(), 3500);
+        return () => window.clearTimeout(timer);
+    }, [state.message, editor]);
+
+    const closeMenus = () => { setMenu(null); setContext(null); };
+    const item = (label: string, action: () => void, options: MenuItemOptions = {}) => (
+        <MenuItem key={label} label={label} action={action} onClose={closeMenus} {...options} />
+    );
+
+    const applySpec = (next: LabelSpec) => {
+        const apply = () => { void editor.applySpec(next); setDialog(null); };
+        if (next.variants < spec.variants) {
+            confirm("Varian yang dihapus tidak akan ditampilkan lagi. Lanjutkan?", apply);
+        } else apply();
+    };
+
+    return (
+        <div className="ds-root">
+            <header className="ds-header">
+                <div className="flex items-center gap-3">
+                    <Link href="/" aria-label="KitaLabel beranda" className="shrink-0"><img src="/logo.webp" alt="KitaLabel" className="h-6 w-auto" /></Link>
+                    <nav className="flex items-center" aria-label="Editor menu" data-studio-menu>
+                        {(["File", "Edit", "View"] as const).map((name) => (
+                            <div key={name} className="relative">
+                                <button type="button" className="rounded px-2 py-1.5 text-xs hover:bg-neutral-100" aria-expanded={menu === name} aria-haspopup="menu" onClick={() => setMenu(menu === name ? null : name)}>{name}</button>
+                                {menu === name && (
+                                    <div role="menu" className="ds-menu left-0">
+                                        {name === "File" && <>
+                                            {item("New design", () => confirm("Buat desain baru? Desain saat ini akan diganti.", () => { void editor.newDocument(DEFAULT_SPEC); }))}
+                                            <button type="button" role="menuitem" className="ds-menu-item" onClick={() => { closeMenus(); importInput.current?.click(); }}>Import Design</button>
+                                            {item("Save editable design", () => { void editor.saveFile(); }, { shortcut: "Ctrl+S" })}
+                                            {item("Export Design", () => setDialog("export"))}
+                                        </>}
+                                        {name === "Edit" && <>
+                                            {item("Undo", () => { void editor.undo(); }, { disabled: !state.canUndo, shortcut: "Ctrl+Z" })}
+                                            {item("Redo", () => { void editor.redo(); }, { disabled: !state.canRedo, shortcut: "Ctrl+Y" })}
+                                            {item("Copy", () => editor.copy(), { disabled: !state.active, shortcut: "Ctrl+C" })}
+                                            {item("Paste", () => { void editor.paste(); }, { shortcut: "Ctrl+V" })}
+                                            {item("Duplicate", () => { void editor.duplicate(); }, { disabled: !state.active, shortcut: "Ctrl+D" })}
+                                            {item("Select all", () => editor.selectAll(), { shortcut: "Ctrl+A" })}
+                                            {item("Group", () => { void editor.group(); }, { disabled: state.selected.length < 2 })}
+                                            {item("Ungroup", () => { void editor.ungroup(); }, { disabled: state.active?.type !== "group" })}
+                                            {item("Clear all design", () => confirm("Hapus semua elemen pada varian ini?", () => { void editor.clear(); }), { disabled: !state.objects.length })}
+                                        </>}
+                                        {name === "View" && <>
+                                            {item("Ruler", () => editor.setView("ruler"), { checked: state.view.ruler })}
+                                            {item("Show grid", () => editor.setView("grid"), { checked: state.view.grid })}
+                                            {item("Show print guides", () => editor.setView("guides"), { checked: state.view.guides })}
+                                            {item("Show dimensions", () => editor.setView("dimensions"), { checked: state.view.dimensions })}
+                                            {item("Show warnings", () => editor.setView("warnings"), { checked: state.view.warnings })}
+                                            {item("Clear guides", () => { void editor.clearGuides(); }, { disabled: !variant.guides.length })}
+                                            {item("Fit canvas", () => editor.setZoom("fit"))}
+                                            {item("Print size", () => editor.setZoom(1))}
+                                            {item("Fullscreen", () => {
+                                                if (document.fullscreenElement) void document.exitFullscreen();
+                                                else void document.documentElement.requestFullscreen().catch(() => editor.notify("Fullscreen tidak tersedia.", "error"));
+                                            })}
+                                        </>}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                        <button type="button" className="rounded px-2 py-1.5 text-xs hover:bg-neutral-100" aria-label="Help" onClick={() => setDialog("help")}>?</button>
+                    </nav>
+                    <div className="hidden items-center sm:flex">
+                        <button type="button" className="ds-icon" aria-label="Undo" title="Undo" disabled={!state.canUndo} onClick={() => editor.undo()}><Undo2 /></button>
+                        <button type="button" className="ds-icon" aria-label="Redo" title="Redo" disabled={!state.canRedo} onClick={() => editor.redo()}><Redo2 /></button>
+                    </div>
+                </div>
+
+                <button type="button" className="ds-spec-summary" onClick={() => setDialog("spec")} title="Edit Specifications">
+                    <span>{spec.shape} · {spec.w} × {spec.h} mm</span>
+                    <span className="hidden xl:inline">{spec.quantity.toLocaleString("id-ID")} pcs</span>
+                    <span className="hidden xl:inline">{price?.key === specKey ? price.text : "…"}</span>
+                    <SlidersHorizontal className="size-3.5" />
+                </button>
+
+                <div className="flex items-center gap-2">
+                    <input key={`${variant.id}-${variant.name}`} aria-label="Title" defaultValue={variant.name} maxLength={100}
+                        className="hidden h-8 w-24 rounded-md border px-2 text-xs lg:block"
+                        onBlur={(e) => { if (e.target.value !== variant.name) void editor.renameVariant(e.target.value.trim() || `Side ${state.doc.active + 1}`); }}
+                        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+                    <button type="button" className="ds-button" onClick={() => setDialog("preview")}><Box className="size-4" /><span className="hidden sm:inline">3D Preview</span></button>
+                    <button type="button" className="ds-button ds-primary" onClick={() => setDialog("export")}><Download className="size-4" /><span>Export</span></button>
+                    <button type="button" className="ds-button" disabled title="Checkout belum tersedia. Gunakan Export atau 3D Preview.">Process <ArrowRight className="size-3.5" /></button>
+                </div>
+            </header>
+
+            <div className="relative flex min-h-0 flex-1">
+                <nav className="ds-rail" aria-label="Design tools">
+                    {PANELS.map(({ id, label, icon: Icon }) => (
+                        <button type="button" key={id} aria-pressed={panel === id} onClick={() => setPanel(panel === id ? null : id)}>
+                            <Icon className="size-5" /><span>{label}</span>
+                        </button>
+                    ))}
+                </nav>
+                {panel && <StudioSidebar key={panel} panel={panel} editor={editor} state={state} onClose={() => setPanel(null)} onWebcam={() => setDialog("webcam")} onConfirm={confirm} />}
+                <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+                    <StudioCanvas editor={editor} state={state}
+                        onContextMenu={(x, y) => setContext({ x: Math.min(x, window.innerWidth - 220), y: Math.min(y, window.innerHeight - 320) })}
+                        onPrintGuide={() => setDialog("print")} />
+                    <footer className="ds-bottom">
+                        <div className="flex items-center gap-1">
+                            <button type="button" className="ds-icon" aria-label="Varian sebelumnya" disabled={state.doc.active === 0} onClick={() => editor.switchVariant(state.doc.active - 1)}><ChevronLeft /></button>
+                            <div className="flex max-w-[55vw] gap-1 overflow-x-auto">
+                                {state.doc.variants.map((v, i) => (
+                                    <button type="button" key={v.id} aria-pressed={i === state.doc.active} onClick={() => editor.switchVariant(i)}
+                                        className={`max-w-32 shrink-0 truncate rounded-md px-3 py-1.5 text-xs ${i === state.doc.active ? "bg-orange-100 font-semibold text-orange-700" : "hover:bg-neutral-100"}`}>{v.name}</button>
+                                ))}
+                            </div>
+                            <button type="button" className="ds-icon" aria-label="Varian berikutnya" disabled={state.doc.active >= state.doc.variants.length - 1} onClick={() => editor.switchVariant(state.doc.active + 1)}><ChevronRight /></button>
+                            <button type="button" className="ds-icon" aria-label="Duplicate variant" title="Duplicate variant" disabled={state.doc.variants.length >= 5} onClick={() => editor.duplicateVariant()}><Copy /></button>
+                            <button type="button" className="ds-icon" aria-label="Delete variant" title="Delete variant" disabled={state.doc.variants.length <= 1} onClick={() => confirm("Hapus varian ini?", () => { void editor.deleteVariant(); })}><Trash2 /></button>
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-neutral-500">
+                            {state.busy && <LoaderCircle className="size-3.5 animate-spin" />}
+                            <span>{saveStatus === "saving" ? "Menyimpan…" : saveStatus === "saved" ? "Tersimpan di browser" : saveStatus === "error" ? "Gagal menyimpan draf" : "Draf lokal"}</span>
+                            {saveStatus === "error" && <button type="button" className="underline" onClick={() => { void editor.saveFile(); }}>Download backup</button>}
+                            {state.active && !properties && <button type="button" className="ds-button" onClick={() => setProperties(true)}>Properties</button>}
+                        </div>
+                    </footer>
+                </main>
+                {properties && state.active && <PropertiesPanel editor={editor} state={state} onClose={() => setProperties(false)} />}
+            </div>
+
+            <input ref={importInput} type="file" accept=".json,application/json" className="hidden" aria-label="Import design file" onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void editor.importFile(file);
+                e.target.value = "";
+            }} />
+
+            {context && (
+                <div data-context-menu role="menu" className="ds-menu fixed" style={{ left: Math.max(8, context.x), top: Math.max(8, context.y) }}>
+                    {item("Copy", () => editor.copy(), { disabled: !state.active })}
+                    {item("Cut", () => { void editor.cut(); }, { disabled: !state.active })}
+                    {item("Paste", () => { void editor.paste(); })}
+                    {item("Duplicate", () => { void editor.duplicate(); }, { disabled: !state.active })}
+                    {item("Bring to Front", () => { void editor.transform("front"); }, { disabled: !state.active })}
+                    {item("Send to Back", () => { void editor.transform("back"); }, { disabled: !state.active })}
+                    {item("Center horizontal", () => { void editor.transform("center"); }, { disabled: !state.active })}
+                    {item("Center vertical", () => { void editor.transform("middle"); }, { disabled: !state.active })}
+                    {item("Group", () => { void editor.group(); }, { disabled: state.selected.length < 2 })}
+                    {item("Ungroup", () => { void editor.ungroup(); }, { disabled: state.active?.type !== "group" })}
+                    {item("Delete", () => { void editor.deleteSelected(); }, { disabled: !state.active })}
+                </div>
+            )}
+
+            {state.message && (
+                <div role={state.message.kind === "error" ? "alert" : "status"} className={`fixed right-4 bottom-16 z-[100] flex max-w-sm items-start gap-3 rounded-lg px-4 py-3 text-sm shadow-lg ${state.message.kind === "error" ? "bg-red-600 text-white" : "bg-neutral-900 text-white"}`}>
+                    <span>{state.message.text}</span>
+                    <button type="button" aria-label="Tutup notifikasi" onClick={() => editor.dismissMessage()}><X className="size-4" /></button>
+                </div>
+            )}
+
+            {dialog === "spec" && <SpecificationDialog initial={spec} editing onClose={() => setDialog(null)} onSubmit={applySpec} />}
+            {dialog === "export" && <ExportDialog editor={editor} onClose={() => setDialog(null)} />}
+            {dialog === "preview" && <PreviewDialog editor={editor} onClose={() => setDialog(null)} />}
+            {dialog === "webcam" && <WebcamDialog onClose={() => setDialog(null)} onCapture={(src) => { void editor.saveUpload(src, "Webcam"); }} />}
+            {dialog === "print" && (
+                <Modal title="Panduan area cetak" description="Jaga teks dan gambar penting di dalam area aman." onClose={() => setDialog(null)}>
+                    <div className="space-y-4 px-6 pb-6 text-sm">
+                        <p className="flex gap-3"><span className="mt-1 h-3 w-3 shrink-0 rounded-full bg-neutral-600" /><span><strong>Bleed</strong><br />Lebihkan latar hingga garis luar, 1,5 mm dari garis potong.</span></p>
+                        <p className="flex gap-3"><span className="mt-1 h-3 w-3 shrink-0 rounded-full bg-[#ec00c8]" /><span><strong>Garis potong</strong><br />Label dipotong mengikuti garis ini.</span></p>
+                        <p className="flex gap-3"><span className="mt-1 h-3 w-3 shrink-0 rounded-full bg-[#00c8d7]" /><span><strong>Area aman</strong><br />Letakkan teks dan logo minimal 1,5 mm di dalam garis potong.</span></p>
+                        <p className="text-neutral-500">Seret dari penggaris untuk menambahkan garis panduan.</p>
+                    </div>
+                </Modal>
+            )}
+            {dialog === "help" && (
+                <Modal title="Bantuan Design Studio" onClose={() => setDialog(null)}>
+                    <div className="space-y-3 px-6 pb-6 text-sm leading-6">
+                        <p>Double click teks untuk mengedit. Klik kanan pada canvas untuk membuka menu konteks.</p>
+                        <p>Gunakan Shift untuk memilih beberapa elemen. Seret layer untuk mengubah urutannya.</p>
+                        <p>Ctrl/Cmd + Z: Undo · Ctrl/Cmd + Shift + Z: Redo<br />Ctrl/Cmd + C / V: Copy / Paste · Ctrl/Cmd + D: Duplicate<br />Ctrl/Cmd + G: Group · Delete: Hapus elemen<br />Arrow keys: Geser 0,1 mm · Shift + Arrow keys: Geser 1 mm</p>
+                        <p>Desain tersimpan otomatis di browser ini. Simpan file desain melalui File → Save editable design untuk membukanya di perangkat lain.</p>
+                    </div>
+                </Modal>
+            )}
+            {confirmation && (
+                <Modal title="Konfirmasi" onClose={() => setConfirmation(null)}>
+                    <p className="px-6 pb-5 text-sm">{confirmation.title}</p>
+                    <div className="flex justify-end gap-2 border-t px-6 py-4">
+                        <button type="button" className="ds-button" onClick={() => setConfirmation(null)}>Batal</button>
+                        <button type="button" className="ds-button ds-primary" onClick={() => {
+                            const action = confirmation.action;
+                            setConfirmation(null);
+                            action();
+                        }}>Lanjutkan</button>
+                    </div>
+                </Modal>
+            )}
+        </div>
+    );
+}
