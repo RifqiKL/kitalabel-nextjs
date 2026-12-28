@@ -16,7 +16,7 @@ export function ProductGallery({ shots, index, onIndex }: { shots: Shot[]; index
     const shot = shots[current] ?? shots[0];
 
     return (
-        <div className="sticky top-28">
+        <div className="min-[980px]:sticky min-[980px]:top-28">
             <div className="relative overflow-hidden rounded-[28px] bg-[#F6F1EA]" aria-label="Foto produk">
                 <div className="relative aspect-square">
                     <Image src={shot.src} alt={shot.alt} fill priority sizes="(max-width: 900px) 100vw, 560px" className="object-cover" />

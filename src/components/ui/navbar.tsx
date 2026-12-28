@@ -80,7 +80,7 @@ function Navbar() {
     <>
       {openMenu && <Button variant={"unstyled"} aria-label="Tutup menu" className="fixed inset-0 z-40 cursor-default w-screen h-screen bg-black/25 backdrop-blur-[5px]" onClick={() => setOpenMenu(null)} />}
       <nav ref={rootRef} aria-label="Navigasi utama" className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5">
-        <div className="relative mx-auto flex min-h-[62px] items-center justify-between rounded-[20px] border border-gray-200 bg-white px-4 shadow-sm sm:px-6">
+        <div className="relative mx-auto flex min-h-[62px] items-center justify-between rounded-[20px] border border-gray-200 bg-white px-4 shadow-sm sm:px-4">
           <Link href="/" aria-label="KitaLabel beranda" className="shrink-0">
             <Image src="/logo.webp" alt="KitaLabel" width={150} height={42} priority className="h-auto w-[128px] sm:w-[150px]" />
           </Link>
@@ -101,13 +101,13 @@ function Navbar() {
             </Button>
           </div>
 
-          <div className="hidden items-center gap-3 sm:flex">
+          <div className="hidden items-center gap-2 sm:flex">
             <Button variant={"unstyled"} aria-label="Cari" className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100 hover:text-black"><Search className="size-[18px]" /></Button>
             <Button variant={"unstyled"} aria-label="Keranjang belanja, 2 barang" className="relative border-r border-gray-200 px-3 py-1 text-gray-900">
               <ShoppingCart className="size-[19px]" /><span className="absolute -right-0.5 -top-1 flex size-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-semibold text-white">2</span>
             </Button>
             <Button variant={"unstyled"} className="flex items-center gap-2 pl-2 text-sm font-medium"><span className="flex size-7 items-center justify-center rounded-full bg-orange-500 text-[11px] font-bold text-black">RP</span><span className="hidden xl:inline">Rani</span></Button>
-            <Link href="/#cek-harga" className="ml-1 rounded-2xl bg-[#ff8800] px-5 py-3 text-sm font-semibold text-black transition hover:bg-orange-500">Cek Harga</Link>
+            <Link href="/#cek-harga" className="ml-1 rounded-2xl bg-[#ff8800] px-5 py-3 text-xs font-semibold text-black transition hover:bg-orange-500">Cek Harga</Link>
           </div>
 
           <Button variant={"unstyled"} className="rounded-lg p-2 text-gray-800 sm:hidden" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)}>

@@ -29,7 +29,7 @@ const footerNavigations = [
 export function Footer() {
   return (
     <footer className="flex flex-col px-[44px] pt-14 pb-6">
-      <div className="flex flex-row justify-between">
+      <div className="flex xl:flex-row flex-col space-y-10 xl:space-y-0 justify-between">
         <div className="flex flex-col gap-4 max-w-[280px]">
           <Image src="/logo.webp" alt="KitaLabel" width={154} height={52} />
           <div>
@@ -59,7 +59,7 @@ export function Footer() {
             </div>
           ))}
         </div>
-        <div className="max-w-[340px] rounded-[20px] bg-gray-100 border border-[#EDEDED] p-5">
+        <div className="max-w-[432px] xl:max-w-[340px] rounded-[20px] bg-gray-100 border border-[#EDEDED] p-5">
           <div className="border-b border-[#EDEDED]">
             <p className="font-semibold">Masih bingung pilih material?</p>
             <p className="text-sm text-gray-500 mt-2">Tim kami bantu pilih bahan dan ukurannya.</p>

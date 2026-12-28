@@ -309,15 +309,15 @@ export function LabelProduct({ page }: { page: LabelPage }) {
                         <p className="mt-2 text-center text-xs text-[#62666D]">Proof digital dikirim sebelum produksi.</p>
                     </form>
 
-                    <div className="relative mt-4 overflow-hidden rounded-[24px] bg-[#F6F1EA] px-5 py-5">
-                        <h2 className="text-base font-bold">Pesanan khusus</h2>
-                        <p className="mt-1 max-w-[280px] text-[13px] leading-5 text-[#333]">Solusi B2B untuk jumlah besar atau spesifikasi khusus.</p>
-                        <a href={waLink(`Halo tim KitaLabel, saya mau penawaran ${page.name}. ${summary}.`)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex h-10 items-center rounded-full bg-white px-4 text-sm font-medium">Buat penawaran</a>
-                        <Image src="/produk/quote-banner.webp" alt="" width={180} height={120} className="pointer-events-none absolute right-0 bottom-0 h-[110px] w-auto object-contain" />
+                    <div className="relative isolate mt-4 flex flex-col items-start justify-center overflow-hidden rounded-[24px] border border-[#EDEDED] bg-[#FFF4E6] p-5 max-[640px]:p-4">
+                        <Image src="/produk/quote-banner.webp" alt="" fill sizes="(max-width: 980px) 100vw, 620px" className="pointer-events-none -z-10 object-cover object-[48%_center] max-[640px]:object-[58%_center]" />
+                        <h2 className="max-w-[55%] text-lg font-bold leading-[1.3] max-[640px]:text-base">Pesanan khusus</h2>
+                        <p className="mt-2 mb-4 max-w-[52%] text-sm leading-[1.5] text-[#333] max-[640px]:mb-3 max-[640px]:text-[13px]">Solusi B2B untuk jumlah besar atau spesifikasi khusus.</p>
+                        <a href={waLink(`Halo tim KitaLabel, saya mau penawaran ${page.name}. ${summary}.`)} target="_blank" rel="noopener noreferrer" className="inline-flex h-12 items-center rounded-full bg-white px-6 text-sm font-medium max-[640px]:px-3">Buat penawaran</a>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
-                        <a href={consult} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E5E5E5] px-4 text-sm font-medium"><MessageCircle className="size-4" /> Konsultasi gratis</a>
-                        <Link href="/#desain-label" className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E5E5E5] px-4 text-sm font-medium"><Palette className="size-4" /> Buat desain label</Link>
+                        <a href={consult} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-full bg-[#FFF4E6] border border-[#E5E5E5] px-4 text-sm font-medium"><MessageCircle className="size-4" /> Konsultasi gratis</a>
+                        <Link href="/#desain-label" className="inline-flex h-10 items-center gap-2 rounded-full bg-[#E6E8FF] border border-[#E5E5E5] px-4 text-sm font-medium"><Palette className="size-4" /> Buat desain label</Link>
                     </div>
                 </div>
             </section>
@@ -359,14 +359,16 @@ export function LabelProduct({ page }: { page: LabelPage }) {
             <section className="mx-auto w-full max-w-[1280px] mt-16">
                 <p className="text-sm font-medium text-[#62666D]">Bahan</p>
                 <h2 className="mt-1 text-[28px] font-bold tracking-[-0.6px]">Bahan yang kami rekomendasikan.</h2>
-                <div className="mt-5 grid grid-cols-2 gap-3 max-[760px]:grid-cols-1">
+                <div className="mt-5 flex flex-wrap gap-3 max-[760px]:grid-cols-1">
                     {page.mats.map((name) => {
                         const id = materialByName[name];
                         const item = materials[id];
                         return (
-                            <article key={name} className="flex gap-4 rounded-[22px] border border-[#EDEDED] p-4">
-                                <Image src={item.image} alt="" width={72} height={72} className="size-[72px] rounded-2xl object-cover" />
-                                <div className="min-w-0 flex-1">
+                            <article key={name} className="flex flex-col rounded-[22px] border border-[#EDEDED]">
+                                <div className="w-full h-40">
+                                    <Image src={item.image} alt="" width={100} height={100} className="rounded-2xl object-cover w-full h-full" />
+                                </div>
+                                <div className="min-w-0 flex-1 p-4">
                                     <h3 className="font-bold">{item.name}</h3>
                                     <p className="mt-1 text-sm text-[#333]">{item.use}</p>
                                     <div className="mt-2 flex flex-wrap gap-1.5">{item.tags.map((tag) => <span key={tag} className="rounded-full bg-[#F6F6F6] px-2 py-0.5 text-[11px] font-medium">{tag}</span>)}</div>
