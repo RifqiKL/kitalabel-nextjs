@@ -12,12 +12,12 @@ const footerNavigations = [
   {
     title: "Material",
     links: ["Label Paper White", "Label Film White", "Label Film Silver", "Label Film Transparan", "Label Synthetic Paper"],
-    hrefs: ["/material/label-paper-white", "/material/label-film-white", "/material/label-film-silver", "/material/label-film-transparan", "/material/label-synthetic-paper"],
+    hrefs: ["/material/paper-white", "/material/film-white", "/material/film-silver", "/material/film-transparan", "/material/synthetic-paper"],
   },
   {
     title: "Packing",
     links: ["Label Roll", "Label Sheet"],
-    hrefs: ["/packing/label-roll", "/packing/label-sheet"],
+    hrefs: ["/packing/roll", "/packing/sheet"],
   },
   {
     title: "KitaLabel",

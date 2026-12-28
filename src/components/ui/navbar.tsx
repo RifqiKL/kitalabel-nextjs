@@ -28,8 +28,13 @@ const products = [
 
 const menuLinks: Record<string, { title: string; description: string; href?: string }[]> = {
   Material: [
-    { title: "Bahan label", description: "Pilih bahan sesuai kebutuhan produk" },
-    { title: "Finishing", description: "Laminasi, tekstur, dan tampilan label" },
+    { title: "Paper White", description: "Matte, hasil cetak tajam", href: "/material/paper-white" },
+    { title: "Synthetic Paper", description: "Kuat dan tidak mudah sobek", href: "/material/synthetic-paper" },
+    { title: "Film White", description: "Tahan air dan minyak", href: "/material/film-white" },
+    { title: "Film Silver", description: "Efek metalik yang premium", href: "/material/film-silver" },
+    { title: "Film Transparan", description: "Isi produk terlihat", href: "/material/film-transparan" },
+    { title: "Film Pearlized", description: "Kilau mutiara yang elegan", href: "/material/pearlized" },
+    { title: "Clear on Clear", description: "Menyatu dengan kemasan bening", href: "/material/clear-on-clear" },
   ],
   "Jenis Bisnis": [
     { title: "Makanan & Snack", description: "Label food-grade untuk toples, pouch, dan box", href: "/bisnis/makanan" },
