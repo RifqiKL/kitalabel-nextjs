@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { DesignStudioLoader } from "@/containers/design-studio/DesignStudioLoader";
 
 export const metadata: Metadata = {
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function DesignStudioPage() {
-    return <DesignStudioLoader />;
+    return (
+        <Suspense fallback={<div className="flex min-h-dvh items-center justify-center text-sm text-neutral-500">Memuat Design Studio…</div>}>
+            <DesignStudioLoader />
+        </Suspense>
+    );
 }

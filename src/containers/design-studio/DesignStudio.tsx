@@ -3,7 +3,8 @@
 /* eslint-disable @next/next/no-img-element */
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
     ArrowRight, Box, Check, ChevronLeft, ChevronRight, Copy, Download,
     LoaderCircle, Redo2, SlidersHorizontal, Trash2, Undo2, X,
@@ -16,7 +17,9 @@ import { useLabelPrices } from "@/hooks/useLabelPrices";
 import { GOOGLE_FONTS_URL } from "@/lib/design-fonts";
 import type { TemplateSummary } from "@/models/design-template";
 import { rp } from "@/containers/produk/data";
-import { createDocument, DEFAULT_SPEC, type DesignDocument, type LabelSpec } from "@/models/design-studio";
+import { createDocument, DEFAULT_SPEC, specFromSearch, type DesignDocument, type LabelSpec } from "@/models/design-studio";
+import { loadStudioCartDocument, submitStudioProcess } from "@/lib/studio-process";
+import { setCart } from "@/hooks/useCart";
 import { SpecificationDialog } from "./SpecificationDialog";
 import { PANELS, StudioSidebar, type Panel } from "./StudioSidebar";
 import { PropertiesPanel } from "./PropertiesPanel";
@@ -37,7 +40,13 @@ const PreviewDialog = dynamic(() => import("./PreviewDialog"), {
 
 export default function DesignStudio() {
     const { editor, draft, setDraft, error, saveStatus } = useDesignEditor();
-    const [started, setStarted] = useState(false);
+    const params = useSearchParams();
+    const [startedFor, setStartedFor] = useState<DesignEditor | null>(null);
+    const [bootError, setBootError] = useState("");
+    const cartKey = params.get("cart") || "";
+    const search = params.toString();
+    const querySpec = useMemo(() => specFromSearch(new URLSearchParams(search)), [search]);
+    const started = !!editor && startedFor === editor;
 
     if (error) return <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6"><p role="alert">{error}</p><button className="rounded border px-4 py-2" onClick={() => window.location.reload()}>Coba lagi</button></div>;
     if (!editor) return <div role="status" className="flex min-h-dvh items-center justify-center gap-2 text-sm text-neutral-500"><LoaderCircle className="size-5 animate-spin" /> Memuat Design Studio…</div>;
@@ -45,7 +54,7 @@ export default function DesignStudio() {
     const start = async (doc: DesignDocument) => {
         await editor.loadDocument(doc, true);
         if (editor.getSnapshot().message?.kind !== "error") {
-            setStarted(true);
+            setStartedFor(editor);
             setDraft(null);
         }
     };
@@ -53,19 +62,58 @@ export default function DesignStudio() {
     return (
         <>
             <link rel="stylesheet" href={GOOGLE_FONTS_URL} precedence="default" />
-            <StudioEditor editor={editor} started={started} saveStatus={saveStatus} />
+            <StudioBoot editor={editor} cartKey={cartKey} querySpec={querySpec} started={started} setStartedFor={setStartedFor} setDraft={setDraft} onError={setBootError} />
+            <StudioEditor editor={editor} started={started} saveStatus={saveStatus} cartKey={cartKey} />
+            {bootError && <p role="alert" className="fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-red-600 px-4 py-2 text-sm text-white">{bootError}</p>}
             {!started && (
                 <div className={cn(rootClass, "h-0 overflow-visible")}>
                     <SpecificationDialog
-                        initial={DEFAULT_SPEC}
-                        draft={!!draft}
-                        onResume={draft ? () => { void start(draft); } : undefined}
+                        initial={querySpec || DEFAULT_SPEC}
+                        draft={!!draft && !cartKey && !querySpec}
+                        onResume={draft && !cartKey && !querySpec ? () => { void start(draft); } : undefined}
                         onSubmit={(spec) => { void start(createDocument(spec)); }}
                     />
                 </div>
             )}
         </>
     );
+}
+
+function StudioBoot({ editor, cartKey, querySpec, started, setStartedFor, setDraft, onError }: {
+    editor: DesignEditor;
+    cartKey: string;
+    querySpec: LabelSpec | null;
+    started: boolean;
+    setStartedFor: (editor: DesignEditor | null) => void;
+    setDraft: (draft: DesignDocument | null) => void;
+    onError: (message: string) => void;
+}) {
+    useEffect(() => {
+        if (started) return;
+        let cancelled = false;
+        const start = async (doc: DesignDocument) => {
+            await editor.loadDocument(doc, true);
+            if (!cancelled && editor.getSnapshot().message?.kind !== "error") {
+                setStartedFor(editor);
+                setDraft(null);
+            }
+        };
+        const boot = async () => {
+            try {
+                if (cartKey) {
+                    const doc = await loadStudioCartDocument(cartKey);
+                    if (!cancelled) await start(doc);
+                    return;
+                }
+                if (querySpec && !cancelled) await start(createDocument(querySpec));
+            } catch (err) {
+                if (!cancelled) onError(err instanceof Error ? err.message : "Desain gagal dimuat.");
+            }
+        };
+        void boot();
+        return () => { cancelled = true; };
+    }, [cartKey, editor, onError, querySpec, setDraft, setStartedFor, started]);
+    return null;
 }
 
 type Menu = "File" | "Edit" | "View" | null;
@@ -86,12 +134,14 @@ function MenuItem({ label, action, onClose, disabled, checked, shortcut }: MenuI
     );
 }
 
-function StudioEditor({ editor, started, saveStatus }: { editor: DesignEditor; started: boolean; saveStatus: string }) {
+function StudioEditor({ editor, started, saveStatus, cartKey }: { editor: DesignEditor; started: boolean; saveStatus: string; cartKey: string }) {
     const state = useEditorState(editor);
+    const router = useRouter();
     const [panel, setPanel] = useState<Panel | null>("text");
     const [properties, setProperties] = useState(true);
     const [menu, setMenu] = useState<Menu>(null);
     const [dialog, setDialog] = useState<"spec" | "preview" | "webcam" | "help" | "print" | null>(null);
+    const [processing, setProcessing] = useState(false);
     const [confirmation, setConfirmation] = useState<{ title: string; action: () => void } | null>(null);
     const [context, setContext] = useState<{ x: number; y: number } | null>(null);
     const [template, setTemplate] = useState<TemplateSummary | null>(null);
@@ -102,6 +152,29 @@ function StudioEditor({ editor, started, saveStatus }: { editor: DesignEditor; s
     const price = priceLoading ? "…" : quote ? (quote.masked ? "Hubungi sales" : rp(quote.total)) : "Harga belum tersedia";
 
     const confirm = (title: string, action: () => void) => setConfirmation({ title, action });
+
+    const process = async (acceptRevision?: string) => {
+        setProcessing(true);
+        try {
+            const result = await submitStudioProcess(editor, { cartKey: cartKey || undefined, acceptRevision });
+            if (result.needsQuote) {
+                editor.notify(result.message || "Konfigurasi ini dilanjutkan lewat penawaran.", "error");
+                return;
+            }
+            if (result.needsConfirm && result.quote) {
+                confirm(`${result.message || "Harga berubah."} ${result.quote.displayTotal}`, () => { void process(result.quote?.revision); });
+                return;
+            }
+            if (result.items) setCart(result);
+            router.push("/cart?added=1");
+        } catch (err) {
+            const message = err instanceof Error ? err.message : "Process gagal.";
+            if (message.toLowerCase().includes("login")) router.push("/login?next=/design-studio");
+            else editor.notify(message, "error");
+        } finally {
+            setProcessing(false);
+        }
+    };
 
     useEffect(() => {
         if (!started) return;
@@ -249,7 +322,7 @@ function StudioEditor({ editor, started, saveStatus }: { editor: DesignEditor; s
                         onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
                     <StudioButton className={headerButtonClass} onClick={() => setDialog("preview")}><Box className="size-4" /><span className="hidden sm:inline">3D Preview</span></StudioButton>
                     <StudioButton variant="primary" className={headerButtonClass} onClick={() => { void editor.saveFile(); }}><Download className="size-4" /><span>Export</span></StudioButton>
-                    <StudioButton className={headerButtonClass} disabled title="Checkout belum tersedia. Gunakan Export atau 3D Preview.">Process <ArrowRight className="size-3.5" /></StudioButton>
+                    <StudioButton className={headerButtonClass} disabled={!started || processing} onClick={() => { void process(); }}>{processing ? "Memproses…" : "Process"} <ArrowRight className="size-3.5" /></StudioButton>
                 </div>
             </header>
 

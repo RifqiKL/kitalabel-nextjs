@@ -2,22 +2,47 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Field } from "@/components/ui/field";
+import { loginAccount } from "@/lib/wp-api";
+import { refreshCart } from "@/hooks/useCart";
 import { loginSchema, type LoginSchema } from "@/models/login";
 
 export default function LoginPage() {
+    return (
+        <Suspense fallback={<p className="p-8 text-sm">Memuat halaman masuk…</p>}>
+            <LoginForm />
+        </Suspense>
+    );
+}
+
+function LoginForm() {
+    const router = useRouter();
+    const params = useSearchParams();
     const [showPassword, setShowPassword] = useState(false);
+    const [submitError, setSubmitError] = useState("");
+    const [busy, setBusy] = useState(false);
     const { register, handleSubmit, formState: { errors } } = useForm<LoginSchema>({
         resolver: zodResolver(loginSchema),
         defaultValues: { email: "", password: "", remember: true },
     });
 
-    const onSubmit = (data: LoginSchema) => {
-        console.log(data);
+    const onSubmit = async (data: LoginSchema) => {
+        setBusy(true);
+        setSubmitError("");
+        try {
+            await loginAccount(data.email, data.password, data.remember);
+            await refreshCart();
+            router.push(params.get("next") || "/cart");
+        } catch (error) {
+            setSubmitError(error instanceof Error ? error.message : "Login gagal.");
+        } finally {
+            setBusy(false);
+        }
     };
 
     return (
@@ -87,16 +112,9 @@ export default function LoginPage() {
                             <button type="button" className="text-[13px] font-semibold underline">Lupa kata sandi?</button>
                         </div>
 
-                        <button type="submit" className="h-[52px] w-full rounded-full bg-[#FF8A00] text-[15px] font-semibold text-black hover:bg-[#E67C00] hover:shadow-[0_8px_20px_-6px_rgba(255,138,0,0.55)]">Masuk</button>
+                        {submitError && <p role="alert" className="text-sm text-[#B42318]">{submitError}</p>}
+                        <button type="submit" disabled={busy} className="h-[52px] w-full rounded-full bg-[#FF8A00] text-[15px] font-semibold text-black hover:bg-[#E67C00] hover:shadow-[0_8px_20px_-6px_rgba(255,138,0,0.55)] disabled:opacity-50">{busy ? "Memproses…" : "Masuk"}</button>
                     </form>
-
-                    <div className="mt-1 flex items-center justify-between gap-3 rounded-2xl border border-dashed border-[#C9CDD3] py-2.5 pr-2.5 pl-3.5 text-xs leading-[17px] text-[#626675]">
-                        <span>
-                            <b className="block font-semibold text-black">Prototipe</b>
-                            Isian tidak dikirim.
-                        </span>
-                        <Link href="/akun" className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-[#F3F4F6] px-3.5 text-xs font-semibold text-black hover:bg-[#FFF4E6] hover:shadow-[inset_0_0_0_1px_#FF8A00]">Buka contoh akun</Link>
-                    </div>
                 </div>
 
                 <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-[#626675] max-[900px]:justify-center">

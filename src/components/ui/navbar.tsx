@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "./button";
+import { useCart } from "@/hooks/useCart";
 
 const products = [
   { title: "Label Makanan & Snack", description: "Buat toples, pouch, sampai box", href: "/produk/label-makanan", image: "/produk/menu/makanan.webp" },
@@ -75,6 +76,8 @@ function Navbar() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const rootRef = useRef<HTMLElement | null>(null);
+  const { cart, session } = useCart();
+  const cartCount = cart.count;
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
@@ -129,10 +132,14 @@ function Navbar() {
 
           <div className="hidden items-center gap-2 sm:flex">
             <Button variant={"unstyled"} aria-label="Cari" className="rounded-full p-2 text-gray-500 transition hover:bg-gray-100 hover:text-black"><Search className="size-[18px]" /></Button>
-            <Button variant={"unstyled"} aria-label="Keranjang belanja, 2 barang" className="relative border-r border-gray-200 px-3 py-1 text-gray-900">
-              <ShoppingCart className="size-[19px]" /><span className="absolute -right-0.5 -top-1 flex size-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-semibold text-white">2</span>
-            </Button>
-            <Button variant={"unstyled"} className="flex items-center gap-2 pl-2 text-sm font-medium"><span className="flex size-7 items-center justify-center rounded-full bg-orange-500 text-[11px] font-bold text-black">RP</span><span className="hidden xl:inline">Rani</span></Button>
+            <Link href="/cart" aria-label={`Keranjang belanja, ${cartCount} barang`} className="relative border-r border-gray-200 px-3 py-1 text-gray-900">
+              <ShoppingCart className="size-[19px]" />
+              {cartCount > 0 && <span className="absolute -right-0.5 -top-1 flex size-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-semibold text-white">{cartCount}</span>}
+            </Link>
+            <Link href="/login" className="flex items-center gap-2 pl-2 text-sm font-medium">
+              <span className="flex size-7 items-center justify-center rounded-full bg-orange-500 text-[11px] font-bold text-black">{(session?.user?.name || "Masuk").slice(0, 2).toUpperCase()}</span>
+              <span className="hidden xl:inline">{session?.user?.name || "Masuk"}</span>
+            </Link>
             <Link href="/#cek-harga" className="ml-1 rounded-2xl bg-[#ff8800] px-5 py-3 text-xs font-semibold text-black transition hover:bg-orange-500">Cek Harga</Link>
           </div>
 

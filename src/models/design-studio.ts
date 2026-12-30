@@ -125,6 +125,53 @@ export const DEFAULT_SPEC: LabelSpec = {
     quantity: 2000,
 };
 
+export function specFromSearch(params: URLSearchParams): LabelSpec | null {
+    if (![...params.keys()].some((key) => ["shape", "w", "h", "material", "quantity"].includes(key))) return null;
+    const shape = params.get("shape");
+    const material = params.get("material");
+    const lam = params.get("lam");
+    const out = params.get("out");
+    const arah = params.get("arah");
+    const variants = Math.min(5, Math.max(1, Number(params.get("variants") || 1)));
+    const parsed = labelSpecSchema.safeParse({
+        shape: shape === "Circle" || shape === "Rectangle" || shape === "Square" || shape === "Custom" ? shape : DEFAULT_SPEC.shape,
+        w: Number(params.get("w") || DEFAULT_SPEC.w),
+        h: Number(params.get("h") || DEFAULT_SPEC.h),
+        material: material === "paper_white" || material === "film_white" || material === "film_silver" || material === "film_trans" ? material : DEFAULT_SPEC.material,
+        lam: lam === "gloss" || lam === "matte" || lam === "none" ? lam : DEFAULT_SPEC.lam,
+        out: out === "sheet" || out === "roll" ? out : DEFAULT_SPEC.out,
+        arah: arah === "arah_1" || arah === "arah_2" || arah === "arah_3" || arah === "arah_4" ? arah : DEFAULT_SPEC.arah,
+        variants: Number.isFinite(variants) ? variants : 1,
+        quantity: Math.max(1, Number(params.get("quantity") || DEFAULT_SPEC.quantity)),
+    });
+    return parsed.success ? parsed.data : null;
+}
+
+export function studioSearch(spec: {
+    shape: string;
+    w: number;
+    h: number;
+    material: string;
+    lam: string;
+    out: string;
+    arah: string;
+    variants: number;
+    quantity: number;
+}) {
+    const params = new URLSearchParams({
+        shape: spec.shape,
+        w: String(spec.w),
+        h: String(spec.h),
+        material: spec.material,
+        lam: spec.lam,
+        out: spec.out,
+        arah: spec.arah,
+        variants: String(Math.min(5, Math.max(1, spec.variants))),
+        quantity: String(spec.quantity),
+    });
+    return `/design-studio?${params.toString()}`;
+}
+
 export const uid = () => crypto.randomUUID();
 
 export function createVariant(index: number): DesignVariant {
