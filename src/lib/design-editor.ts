@@ -1,7 +1,11 @@
 import { CUSTOM_PROPS, enliven, type CurveData, type FabricCanvas, type FabricLib, type FabricObject, type FabricProps, type SerializedFabric } from "@/lib/fabric";
+import { createCurvedText, expandCurvedText } from "@/lib/curved-text";
 import { barcodePath } from "@/lib/design-codes";
-import { canvasBlob, downloadBlob, fetchImageAsDataUrl, imageFileToDataUrl, loadImage, safeFilename, createPdf } from "@/lib/design-files";
-import { BLEED_MM, PX_PER_MM, canvasSize, createDocument, createVariant, designDocumentSchema, labelPath, uid, type DesignDocument, type DesignVariant, type LabelSpec, type LabelTemplate } from "@/models/design-studio";
+import { downloadBlob, fetchImageAsDataUrl, imageFileToDataUrl, loadImage, safeFilename } from "@/lib/design-files";
+import { ensureFont, ensureObjectFonts } from "@/lib/design-fonts";
+import { loadDesignTemplate } from "@/lib/design-templates";
+import { templateScale, templateSpec, type TemplateSizeMode, type TemplateSummary } from "@/models/design-template";
+import { BLEED_MM, PX_PER_MM, canvasSize, createDocument, createVariant, designDocumentSchema, labelPath, uid, type DesignDocument, type DesignVariant, type LabelSpec } from "@/models/design-studio";
 
 export type ViewOptions = {
     ruler: boolean;
@@ -10,9 +14,6 @@ export type ViewOptions = {
     dimensions: boolean;
     warnings: boolean;
 };
-
-export type ExportFormat = "png" | "jpeg" | "svg" | "pdf";
-export type ExportOptions = { format: ExportFormat; dpi: number; bleed: boolean; all: boolean };
 
 export type EditorSnapshot = {
     revision: number;
@@ -33,18 +34,6 @@ export type EditorSnapshot = {
 };
 
 const BASE = { originX: "center", originY: "center" };
-
-export async function ensureFont(font: string, weight: string | number = "normal", style = "normal") {
-    if (!document.fonts) return;
-    try {
-        await Promise.race([
-            document.fonts.load(`${style} ${weight} 32px "${font}"`),
-            new Promise((resolve) => setTimeout(resolve, 1500)),
-        ]);
-    } catch {
-        // The browser falls back to an installed font when a web font is unavailable.
-    }
-}
 
 function isText(o: FabricObject) {
     return o.type === "textbox" || o.type === "text" || o.type === "i-text";
@@ -209,15 +198,7 @@ export class DesignEditor {
 
     private async restore(doc: DesignDocument, selectedIds: string[] = []) {
         const variant = doc.variants[doc.active];
-        const fonts = new Set<string>();
-        const collect = (objects: SerializedFabric[]) => {
-            for (const o of objects) {
-                if (typeof o.fontFamily === "string") fonts.add(o.fontFamily);
-                if (Array.isArray(o.objects)) collect(o.objects as SerializedFabric[]);
-            }
-        };
-        collect(variant.objects);
-        await Promise.all([...fonts].map((font) => ensureFont(font)));
+        await ensureObjectFonts(variant.objects);
         const objects = await enliven(this.fabric, variant.objects);
         if (this.disposed) return;
         this.canvas.discardActiveObject();
@@ -361,33 +342,8 @@ export class DesignEditor {
 
     applySpec(input: LabelSpec) {
         return this.run(async () => {
-            const previous = this.capture();
-            const old = previous.spec;
-            const next: DesignDocument = JSON.parse(JSON.stringify(previous));
-            next.spec = { ...input };
-            const oldSize = canvasSize(old);
-            const newSize = canvasSize(input);
-            if (old.w !== input.w || old.h !== input.h) {
-                const sx = input.w / old.w;
-                const sy = input.h / old.h;
-                const scale = Math.min(sx, sy);
-                for (const variant of next.variants) {
-                    const objects = await enliven(this.fabric, variant.objects);
-                    variant.objects = objects.map((o) => {
-                        const c = o.getCenterPoint();
-                        this.centerAt(o, newSize.width / 2 + (c.x - oldSize.width / 2) * sx, newSize.height / 2 + (c.y - oldSize.height / 2) * sy);
-                        o.set({ scaleX: o.scaleX * scale, scaleY: o.scaleY * scale });
-                        o.setCoords();
-                        return o.toObject(CUSTOM_PROPS);
-                    });
-                    variant.guides = variant.guides.map((g) => ({
-                        ...g,
-                        position: g.axis === "x"
-                            ? BLEED_MM + (g.position - BLEED_MM) * sx
-                            : BLEED_MM + (g.position - BLEED_MM) * sy,
-                    }));
-                }
-            }
+            const next = this.getDocument();
+            await this.resizeDocument(next, input);
             if (next.variants.length > input.variants) next.variants = next.variants.slice(0, input.variants);
             while (next.variants.length < input.variants) next.variants.push(createVariant(next.variants.length));
             next.active = Math.min(next.active, next.variants.length - 1);
@@ -396,6 +352,34 @@ export class DesignEditor {
             this.updateDimensions();
             this.commit();
         });
+    }
+
+    /** Applies a new spec to `doc` in place, rescaling the artwork of every variant. */
+    private async resizeDocument(doc: DesignDocument, spec: LabelSpec) {
+        const old = doc.spec;
+        doc.spec = { ...spec };
+        if (old.w === spec.w && old.h === spec.h) return;
+        const oldSize = canvasSize(old);
+        const newSize = canvasSize(spec);
+        const sx = spec.w / old.w;
+        const sy = spec.h / old.h;
+        const scale = Math.min(sx, sy);
+        for (const variant of doc.variants) {
+            const objects = await enliven(this.fabric, variant.objects);
+            variant.objects = objects.map((o) => {
+                const c = o.getCenterPoint();
+                this.centerAt(o, newSize.width / 2 + (c.x - oldSize.width / 2) * sx, newSize.height / 2 + (c.y - oldSize.height / 2) * sy);
+                o.set({ scaleX: o.scaleX * scale, scaleY: o.scaleY * scale });
+                o.setCoords();
+                return o.toObject(CUSTOM_PROPS);
+            });
+            variant.guides = variant.guides.map((g) => ({
+                ...g,
+                position: g.axis === "x"
+                    ? BLEED_MM + (g.position - BLEED_MM) * sx
+                    : BLEED_MM + (g.position - BLEED_MM) * sy,
+            }));
+        }
     }
 
     switchVariant(index: number) {
@@ -458,7 +442,7 @@ export class DesignEditor {
             if (this.disposed) return;
             const unit = Math.min(this.doc.spec.w, this.doc.spec.h) * PX_PER_MM;
             if (kind === "curved") {
-                const o = this.makeCurved({ text: "CURVED TEXT", fontSize: unit * 0.1, fontFamily: font, fill: "#222222", reverse: false });
+                const o = createCurvedText(this.fabric, { text: "CURVED TEXT", fontSize: unit * 0.1, fontFamily: font, fill: "#222222", reverse: false });
                 this.add(this.place(o), "Curved text");
                 this.commit();
                 return;
@@ -473,26 +457,6 @@ export class DesignEditor {
             this.add(this.place(o), text.split("\n")[0]);
             this.commit();
         });
-    }
-
-    private makeCurved(data: CurveData): FabricObject {
-        const f = this.fabric;
-        const chars = [...data.text].map((char) => new f.Text(char === " " ? "\u00a0" : char, {
-            ...BASE, fontSize: data.fontSize, fontFamily: data.fontFamily, fill: data.fill,
-        }));
-        if (!chars.length) throw new Error("Teks melengkung tidak boleh kosong.");
-        const total = chars.reduce((sum, c) => sum + c.width, 0);
-        const radius = Math.max(data.fontSize * 4, total / (Math.PI * 0.85));
-        let offset = -total / 2;
-        for (const char of chars) {
-            const angle = (offset + char.width / 2) / radius;
-            offset += char.width;
-            const a = data.reverse ? Math.PI / 2 - angle : -Math.PI / 2 + angle;
-            this.centerAt(char, Math.cos(a) * radius, Math.sin(a) * radius);
-            char.set({ angle: data.reverse ? -angle * 180 / Math.PI : angle * 180 / Math.PI });
-            char.setCoords();
-        }
-        return new f.Group(chars, { ...BASE, curve: data });
     }
 
     addShape(kind: "rect" | "ellipse" | "triangle" | "hexagon" | "line" | "star") {
@@ -662,65 +626,48 @@ export class DesignEditor {
         path.setCoords();
     }
 
-    applyTemplate(template: LabelTemplate, iconPath: string) {
-        return this.run(async () => {
-            await Promise.all([ensureFont(template.font), ensureFont("Poppins")]);
+    /** Replaces the active variant's artwork. Resolves to whether the template was applied. */
+    async applyTemplate(summary: TemplateSummary, mode: TemplateSizeMode) {
+        let applied = false;
+        await this.run(async () => {
+            this.finishEditing();
+            const template = await loadDesignTemplate(summary);
+            await ensureObjectFonts(template.objects);
             if (this.disposed) return;
-            const f = this.fabric;
-            const { width, height } = canvasSize(this.doc.spec);
-            const w = this.doc.spec.w * PX_PER_MM;
-            const h = this.doc.spec.h * PX_PER_MM;
-            const u = Math.min(w, h);
-            const horizontal = w / h > 1.6;
-            const objects: FabricObject[] = [];
-            const add = (o: FabricObject, name: string, x: number, y: number) => {
-                o.set({ id: uid(), name, locked: false });
-                this.place(o, width / 2 + x, height / 2 + y);
-                objects.push(o);
-                return o;
-            };
-            const border = this.doc.spec.shape === "Circle"
-                ? new f.Ellipse({ rx: w * 0.43, ry: h * 0.43, fill: "", stroke: template.accent, strokeWidth: u * 0.008 })
-                : new f.Rect({ width: w * 0.86, height: h * 0.84, rx: u * 0.03, ry: u * 0.03, fill: "", stroke: template.accent, strokeWidth: u * 0.008 });
-            add(border, "Template border", 0, 0);
-            const icon = new f.Path(iconPath, { fill: template.accent, fillRule: "evenodd", strokeWidth: 0 });
-            this.fitObject(icon, u * (horizontal ? 0.4 : 0.15), u * (horizontal ? 0.4 : 0.15));
-            add(icon, template.icon, horizontal ? -w * 0.27 : 0, horizontal ? 0 : -h * 0.25);
-            const textX = horizontal ? w * 0.1 : 0;
-            const textWidth = horizontal ? w * 0.55 : w * (this.doc.spec.shape === "Circle" ? 0.7 : 0.76);
-            const text = (content: string, y: number, size: number, font: string, weight = "normal") => {
-                const t = new f.Textbox(content, {
-                    ...BASE, width: textWidth, fontSize: size, fontFamily: font,
-                    fontWeight: weight, fill: template.foreground, textAlign: "center", lineHeight: 1,
-                });
-                const ctx = document.createElement("canvas").getContext("2d");
-                if (ctx) {
-                    ctx.font = `${weight} ${size}px "${font}"`;
-                    const widest = Math.max(...content.split("\n").map((line) => ctx.measureText(line).width));
-                    if (widest > textWidth * 0.9) {
-                        t.set({ fontSize: size * textWidth * 0.9 / widest });
-                        t.initDimensions();
-                    }
-                }
-                add(t, content.replace(/\n/g, " "), textX, y);
-                return t;
-            };
-            text(template.eyebrow, horizontal ? -h * 0.25 : -h * 0.11, u * 0.038, "Poppins", "bold");
-            const title = text(template.title, horizontal ? 0 : h * 0.07, u * (template.font === "Allura" ? 0.19 : 0.14), template.font, template.font === "Allura" ? "normal" : "bold");
-            const maxTitleHeight = h * (horizontal ? 0.36 : 0.3);
-            if (title.height > maxTitleHeight) {
-                const scale = maxTitleHeight / title.height;
-                title.set({ scaleX: scale, scaleY: scale });
-                title.setCoords();
-            }
-            text(template.subtitle, horizontal ? h * 0.25 : h * 0.27, u * 0.035, "Poppins");
+            expandCurvedText(this.fabric, template.objects);
+
+            const next = this.getDocument();
+            const variant = next.variants[next.active];
+            variant.objects = [];
+            if (mode === "resize") await this.resizeDocument(next, templateSpec(next.spec, template));
+
+            const scale = templateScale(template, next.spec, mode);
+            const { width, height } = canvasSize(next.spec);
+            const left = (width - template.w * PX_PER_MM * scale) / 2;
+            const top = (height - template.h * PX_PER_MM * scale) / 2;
+            variant.background = template.background;
+            variant.objects = template.objects.map((o) => ({
+                ...o,
+                id: uid(),
+                name: typeof o.name === "string" && o.name ? o.name : "Element",
+                locked: o.locked === true,
+                left: left + Number(o.left ?? 0) * scale,
+                top: top + Number(o.top ?? 0) * scale,
+                scaleX: Number(o.scaleX ?? 1) * scale,
+                scaleY: Number(o.scaleY ?? 1) * scale,
+            }));
+
             this.setDrawing(false);
-            this.canvas.discardActiveObject();
-            this.canvas.remove(...this.canvas.getObjects());
-            this.canvas.add(...objects);
-            this.variant.background = template.background;
+            await this.restore(next);
+            if (this.disposed) return;
+            if (mode === "resize") {
+                this.fitMode = true;
+                this.updateDimensions();
+            }
             this.commit();
+            applied = true;
         });
+        return applied;
     }
 
     setBackground(color: string) {
@@ -773,7 +720,8 @@ export class DesignEditor {
         return this.run(async () => {
             const active = this.canvas.getActiveObject();
             if (!active || active.locked) return;
-            if (typeof props.fontFamily === "string") await ensureFont(props.fontFamily, active.fontWeight, active.fontStyle);
+            if (typeof props.fontFamily === "string" && !active.curve) await ensureFont(props.fontFamily, active.fontWeight, active.fontStyle);
+            if (props.fontWeight !== undefined && active.fontFamily) await ensureFont(active.fontFamily, props.fontWeight as string | number, active.fontStyle);
             if (this.disposed) return;
             if (active.curve) {
                 const data: CurveData = { ...active.curve };
@@ -782,10 +730,13 @@ export class DesignEditor {
                 if (typeof props.fontSize === "number") data.fontSize = props.fontSize;
                 if (typeof props.fill === "string") data.fill = props.fill;
                 if (typeof props.reverse === "boolean") data.reverse = props.reverse;
-                if (["text", "fontFamily", "fontSize", "fill", "reverse"].some((key) => key in props)) {
-                    await ensureFont(data.fontFamily);
+                if (props.fontWeight !== undefined) data.fontWeight = props.fontWeight as string | number;
+                if ("stroke" in props) data.stroke = typeof props.stroke === "string" ? props.stroke : null;
+                if (typeof props.strokeWidth === "number") data.strokeWidth = props.strokeWidth;
+                if (["text", "fontFamily", "fontSize", "fontWeight", "fill", "stroke", "strokeWidth", "reverse"].some((key) => key in props)) {
+                    await ensureFont(data.fontFamily, data.fontWeight);
                     if (this.disposed) return;
-                    const replacement = this.makeCurved(data);
+                    const replacement = createCurvedText(this.fabric, data);
                     const c = active.getCenterPoint();
                     replacement.set({
                         id: active.id, name: active.name, scaleX: active.scaleX, scaleY: active.scaleY,
@@ -1104,6 +1055,7 @@ export class DesignEditor {
         const element = document.createElement("canvas");
         const canvas = new this.fabric.StaticCanvas(element, { ...size, enableRetinaScaling: false, renderOnAddRemove: false });
         try {
+            await ensureObjectFonts(variant.objects);
             const objects = await enliven(this.fabric, variant.objects);
             canvas.add(...objects);
             const rendered = canvas.toCanvasElement(multiplier);
@@ -1137,43 +1089,6 @@ export class DesignEditor {
         this.finishEditing();
         await this.queue;
         return this.render(this.getDocument(), this.doc.active, dpi, false);
-    }
-
-    exportDesign(options: ExportOptions) {
-        return this.run(async () => {
-            this.finishEditing();
-            const doc = this.getDocument();
-            const indices = options.all ? doc.variants.map((_, i) => i) : [doc.active];
-            const spec = doc.spec;
-            const widthMm = spec.w + (options.bleed ? BLEED_MM * 2 : 0);
-            const heightMm = spec.h + (options.bleed ? BLEED_MM * 2 : 0);
-            if (options.format === "pdf") {
-                const pages = [];
-                for (const i of indices) pages.push({ canvas: await this.render(doc, i, options.dpi, options.bleed, true), widthMm, heightMm });
-                downloadBlob(await createPdf(pages), "application/pdf", `${safeFilename(indices.length > 1 ? "kitalabel-design" : doc.variants[indices[0]].name)}.pdf`);
-                return;
-            }
-            for (const i of indices) {
-                const filename = `${safeFilename(doc.variants[i].name)}.${options.format === "jpeg" ? "jpg" : options.format}`;
-                if (options.format === "svg") {
-                    const size = canvasSize(spec);
-                    const canvas = new this.fabric.StaticCanvas(document.createElement("canvas"), { ...size, enableRetinaScaling: false });
-                    try {
-                        canvas.add(...await enliven(this.fabric, doc.variants[i].objects));
-                        const inner = canvas.toSVG({ suppressPreamble: true });
-                        const inset = options.bleed ? 0 : BLEED_MM * PX_PER_MM;
-                        const background = doc.variants[i].background;
-                        const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${widthMm}mm" height="${heightMm}mm" viewBox="${inset} ${inset} ${size.width - 2 * inset} ${size.height - 2 * inset}"><defs><clipPath id="kitalabel-cut"><path d="${labelPath(spec, options.bleed ? BLEED_MM : 0)}"/></clipPath></defs><g clip-path="url(#kitalabel-cut)">${background === "transparent" ? "" : `<rect width="${size.width}" height="${size.height}" fill="${background}"/>`}${inner}</g></svg>`;
-                        downloadBlob(svg, "image/svg+xml", filename);
-                    } finally {
-                        canvas.dispose();
-                    }
-                } else {
-                    const canvas = await this.render(doc, i, options.dpi, options.bleed, options.format === "jpeg");
-                    downloadBlob(await canvasBlob(canvas, options.format === "png" ? "image/png" : "image/jpeg"), "", filename);
-                }
-            }
-        });
     }
 
     saveFile() {

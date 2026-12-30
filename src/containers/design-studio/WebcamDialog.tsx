@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
+import { StudioButton } from "./StudioControls";
 
 export function WebcamDialog({ onClose, onCapture }: { onClose: () => void; onCapture: (src: string) => void }) {
     const video = useRef<HTMLVideoElement>(null);
@@ -41,7 +42,7 @@ export function WebcamDialog({ onClose, onCapture }: { onClose: () => void; onCa
             <div className="space-y-4 px-6 pb-6">
                 <video ref={video} muted playsInline className="aspect-video w-full rounded-lg bg-neutral-900 object-contain" />
                 {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-                <button type="button" className="ds-button ds-primary w-full" disabled={!ready} onClick={() => {
+                <StudioButton variant="primary" className="w-full" disabled={!ready} onClick={() => {
                     const v = video.current;
                     if (!v) return;
                     const canvas = document.createElement("canvas");
@@ -50,7 +51,7 @@ export function WebcamDialog({ onClose, onCapture }: { onClose: () => void; onCa
                     canvas.getContext("2d")?.drawImage(v, 0, 0);
                     onCapture(canvas.toDataURL("image/png"));
                     onClose();
-                }}><Camera className="size-4" /> Capture</button>
+                }}><Camera className="size-4" /> Capture</StudioButton>
             </div>
         </Modal>
     );

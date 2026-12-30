@@ -54,10 +54,23 @@ export interface FabricObject {
     exitEditing(): void;
     enterEditing(): void;
     initDimensions(): void;
+    getSrc?(): string;
 }
 
 export type SerializedFabric = { type: string; [key: string]: unknown };
-export type CurveData = { text: string; fontSize: number; fontFamily: string; fill: string; reverse: boolean };
+export type CurveData = {
+    text: string;
+    fontSize: number;
+    fontFamily: string;
+    fill: string;
+    reverse: boolean;
+    /** Fixed arc radius. When omitted, the radius adapts to the text length. */
+    radius?: number;
+    spacing?: number;
+    fontWeight?: string | number;
+    stroke?: string | null;
+    strokeWidth?: number;
+};
 
 export type FabricEvent = {
     target?: FabricObject;
@@ -95,7 +108,6 @@ export interface FabricCanvas {
     calcOffset(): void;
     toObject(properties?: string[]): { objects: SerializedFabric[] };
     toCanvasElement(multiplier?: number, cropping?: { left?: number; top?: number; width?: number; height?: number }): HTMLCanvasElement;
-    toSVG(options?: FabricProps): string;
     getPointer(event: Event): Point;
     dispose(): void;
 }
@@ -104,6 +116,7 @@ type Constructor<T extends unknown[] = [FabricProps?]> = new (...args: T) => Fab
 
 export interface FabricLib {
     version: string;
+    Object: { NUM_FRACTION_DIGITS: number };
     Canvas: new (element: HTMLCanvasElement, options?: FabricProps) => FabricCanvas;
     StaticCanvas: new (element: HTMLCanvasElement, options?: FabricProps) => FabricCanvas;
     Rect: Constructor;
@@ -135,6 +148,8 @@ export function loadFabric(): Promise<FabricLib> {
             const m = mod as unknown as { fabric?: FabricLib; default?: { fabric?: FabricLib } };
             const fabric = m.fabric ?? m.default?.fabric;
             if (!fabric) throw new Error("Fabric.js gagal dimuat.");
+            // The default of two decimals visibly distorts small scale factors.
+            fabric.Object.NUM_FRACTION_DIGITS = 4;
             return fabric;
         }).catch((error: unknown) => {
             loading = null;
@@ -148,7 +163,7 @@ export const CUSTOM_PROPS = ["id", "name", "locked", "selectable", "evented", "e
 
 export function enliven(fabric: FabricLib, objects: SerializedFabric[]): Promise<FabricObject[]> {
     return new Promise((resolve, reject) => {
-        const timer = window.setTimeout(() => reject(new Error("Elemen desain terlalu lama dimuat.")), 15000);
+        const timer = window.setTimeout(() => reject(new Error("Elemen desain terlalu lama dimuat.")), 30000);
         try {
             fabric.util.enlivenObjects(JSON.parse(JSON.stringify(objects)) as SerializedFabric[], (result) => {
                 window.clearTimeout(timer);

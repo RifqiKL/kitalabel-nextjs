@@ -10,9 +10,12 @@ import {
 import type { DesignEditor, EditorSnapshot } from "@/lib/design-editor";
 import type { FabricObject } from "@/lib/fabric";
 import { BLEED_MM, PX_PER_MM } from "@/models/design-studio";
-import { FONTS } from "./data";
+import { FONTS } from "@/lib/design-fonts";
+import { ColorInput, Field, IconButton, Input, SectionTitle, Select, StudioButton, Textarea } from "./StudioControls";
 
-function hex(value: unknown, fallback = "#000000") {
+function hex(value: unknown, fallback = "#000000"): string {
+    const stops = (value as { colorStops?: { color: string }[] } | null)?.colorStops;
+    if (stops?.length) return hex(stops[0].color, fallback);
     if (typeof value !== "string") return fallback;
     if (/^#[0-9a-f]{6}$/i.test(value)) return value;
     if (/^#[0-9a-f]{3}$/i.test(value)) return `#${value[1]}${value[1]}${value[2]}${value[2]}${value[3]}${value[3]}`;
@@ -45,15 +48,15 @@ export function NumberField({ label, value, onCommit, min, max, step = 0.1 }: {
         if (n !== rounded) onCommit(n);
     };
     return (
-        <label className="ds-field">
+        <Field>
             {label}
-            <input type="number" aria-label={label} value={draft ?? rounded} min={min} max={max} step={step}
+            <Input type="number" aria-label={label} value={draft ?? rounded} min={min} max={max} step={step}
                 onChange={(e) => setDraft(e.target.value)} onBlur={commit}
                 onKeyDown={(e) => {
                     if (e.key === "Enter") e.currentTarget.blur();
                     if (e.key === "Escape") { setDraft(null); e.currentTarget.blur(); }
                 }} />
-        </label>
+        </Field>
     );
 }
 
@@ -65,39 +68,45 @@ export function PropertiesPanel({ editor, state, onClose }: { editor: DesignEdit
     const curve = o.curve;
     const center = o.getCenterPoint();
     const bounds = o.getBoundingRect(true, true);
-    const bold = o.fontWeight === "bold" || Number(o.fontWeight) >= 600;
+    const weight = curve ? curve.fontWeight : o.fontWeight;
+    const bold = weight === "bold" || Number(weight) >= 600;
+    // Template artwork is often scaled, so show sizes as they appear on the label.
+    const scale = Math.abs(o.scaleY) || 1;
+    const ptPerUnit = scale / PX_PER_MM * 72 / 25.4;
+    const stroke = curve ? curve.stroke ?? null : o.stroke;
+    const strokeWidth = (curve ? curve.strokeWidth : o.strokeWidth) || 0;
 
     return (
-        <aside className="ds-properties" aria-label="Properties panel">
+        <aside className="z-20 flex min-h-0 w-64 shrink-0 flex-col border-l border-neutral-200 bg-white max-[1100px]:absolute max-[1100px]:inset-y-0 max-[1100px]:right-0 max-[1100px]:shadow-[-8px_0_24px_#00000010] max-[760px]:bottom-12.5 max-[760px]:z-23 max-[760px]:w-[min(290px,90%)]" aria-label="Properties panel">
             <div className="flex items-center justify-between border-b px-4 py-3">
                 <h2 className="text-sm font-semibold">{state.selected.length > 1 ? `${state.selected.length} objects selected` : "Properties"}</h2>
-                <button type="button" className="ds-icon" aria-label="Close properties" onClick={onClose}><X /></button>
+                <IconButton aria-label="Close properties" onClick={onClose}><X /></IconButton>
             </div>
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
                 {o.type !== "activeSelection" && (
-                    <label className="ds-field">Nama layer
-                        <input key={`${o.id}-${o.name}`} defaultValue={o.name || ""} maxLength={100} onBlur={(e) => {
+                    <Field>Nama layer
+                        <Input key={`${o.id}-${o.name}`} defaultValue={o.name || ""} maxLength={100} onBlur={(e) => {
                             if (e.target.value !== o.name) void editor.updateLayer(o.id, "rename", e.target.value);
                         }} />
-                    </label>
+                    </Field>
                 )}
 
                 {(text || curve) && (
                     <section className="space-y-3">
-                        <label className="ds-field">Text
-                            <textarea key={`${o.id}-${curve?.text ?? o.text}`} rows={3} defaultValue={curve?.text ?? o.text ?? ""} onBlur={(e) => {
+                        <Field>Text
+                            <Textarea key={`${o.id}-${curve?.text ?? o.text}`} rows={3} defaultValue={curve?.text ?? o.text ?? ""} onBlur={(e) => {
                                 const value = e.target.value;
                                 if (value !== (curve?.text ?? o.text)) void editor.updateSelected({ text: value });
                             }} />
-                        </label>
-                        <label className="ds-field">Font
-                            <select aria-label="Font" value={curve?.fontFamily ?? o.fontFamily} onChange={(e) => editor.updateSelected({ fontFamily: e.target.value })}>
+                        </Field>
+                        <Field>Font
+                            <Select aria-label="Font" value={curve?.fontFamily ?? o.fontFamily} onChange={(e) => editor.updateSelected({ fontFamily: e.target.value })}>
                                 {!FONTS.includes(curve?.fontFamily ?? o.fontFamily) && <option>{curve?.fontFamily ?? o.fontFamily}</option>}
                                 {FONTS.map((font) => <option key={font} value={font} style={{ fontFamily: font }}>{font}</option>)}
-                            </select>
-                        </label>
+                            </Select>
+                        </Field>
                         <div className="grid grid-cols-2 gap-2">
-                            <NumberField label="Font size (pt)" value={(curve?.fontSize ?? o.fontSize) / PX_PER_MM * 72 / 25.4} min={1} max={1000} onCommit={(v) => editor.updateSelected({ fontSize: v * 25.4 / 72 * PX_PER_MM })} />
+                            <NumberField label="Font size (pt)" value={(curve?.fontSize ?? o.fontSize) * ptPerUnit} min={1} max={1000} onCommit={(v) => editor.updateSelected({ fontSize: v / ptPerUnit })} />
                             {curve ? (
                                 <label className="flex items-center gap-2 self-end pb-2 text-xs">
                                     <input type="checkbox" checked={curve.reverse} onChange={(e) => editor.updateSelected({ reverse: e.target.checked })} /> Reverse curve
@@ -109,17 +118,17 @@ export function PropertiesPanel({ editor, state, onClose }: { editor: DesignEdit
                         {text && (
                             <>
                                 <div className="flex flex-wrap gap-1">
-                                    <button type="button" className="ds-icon" aria-label="Bold" aria-pressed={bold} onClick={() => editor.updateSelected({ fontWeight: bold ? "normal" : "bold" })}><Bold /></button>
-                                    <button type="button" className="ds-icon" aria-label="Italic" aria-pressed={o.fontStyle === "italic"} onClick={() => editor.updateSelected({ fontStyle: o.fontStyle === "italic" ? "normal" : "italic" })}><Italic /></button>
-                                    <button type="button" className="ds-icon" aria-label="Underline" aria-pressed={o.underline} onClick={() => editor.updateSelected({ underline: !o.underline })}><Underline /></button>
-                                    <button type="button" className="ds-icon" aria-label="Strikethrough" aria-pressed={o.linethrough} onClick={() => editor.updateSelected({ linethrough: !o.linethrough })}><Strikethrough /></button>
-                                    <button type="button" className="ds-icon" aria-label="Uppercase" onClick={() => editor.updateSelected({ text: (o.text ?? "").toUpperCase() })}>AA</button>
+                                    <IconButton aria-label="Bold" aria-pressed={bold} onClick={() => editor.updateSelected({ fontWeight: bold ? "normal" : "bold" })}><Bold /></IconButton>
+                                    <IconButton aria-label="Italic" aria-pressed={o.fontStyle === "italic"} onClick={() => editor.updateSelected({ fontStyle: o.fontStyle === "italic" ? "normal" : "italic" })}><Italic /></IconButton>
+                                    <IconButton aria-label="Underline" aria-pressed={o.underline} onClick={() => editor.updateSelected({ underline: !o.underline })}><Underline /></IconButton>
+                                    <IconButton aria-label="Strikethrough" aria-pressed={o.linethrough} onClick={() => editor.updateSelected({ linethrough: !o.linethrough })}><Strikethrough /></IconButton>
+                                    <IconButton aria-label="Uppercase" onClick={() => editor.updateSelected({ text: (o.text ?? "").toUpperCase() })}>AA</IconButton>
                                 </div>
                                 <div className="flex gap-1">
                                     {([
                                         ["left", AlignLeft], ["center", AlignCenter], ["right", AlignRight], ["justify", AlignJustify],
                                     ] as const).map(([align, Icon]) => (
-                                        <button type="button" key={align} className="ds-icon" aria-label={`Text align ${align}`} aria-pressed={o.textAlign === align} onClick={() => editor.updateSelected({ textAlign: align })}><Icon /></button>
+                                        <IconButton key={align} aria-label={`Text align ${align}`} aria-pressed={o.textAlign === align} onClick={() => editor.updateSelected({ textAlign: align })}><Icon /></IconButton>
                                     ))}
                                 </div>
                                 <NumberField label="Letter spacing" value={o.charSpacing || 0} min={-200} max={2000} step={10} onCommit={(v) => editor.updateSelected({ charSpacing: v })} />
@@ -131,28 +140,28 @@ export function PropertiesPanel({ editor, state, onClose }: { editor: DesignEdit
                 {o.type === "image" && <ImageControls key={o.id} editor={editor} object={o} />}
 
                 <section className="space-y-3">
-                    <h3 className="ds-section">Appearance</h3>
+                    <SectionTitle>Appearance</SectionTitle>
                     {o.type !== "image" && (
                         <div className="grid grid-cols-2 gap-2">
-                            <label className="ds-field">Fill
-                                <input aria-label="Fill" type="color" className="ds-color w-full" value={hex(firstPaint(o))} onChange={(e) => editor.updateSelected({ fill: e.target.value }, `fill-${o.id}`)} />
-                            </label>
-                            <label className="ds-field">Stroke
-                                <input aria-label="Stroke" type="color" className="ds-color w-full" value={hex(o.stroke)} onChange={(e) => editor.updateSelected({ stroke: e.target.value, strokeWidth: o.strokeWidth || 2 }, `stroke-${o.id}`)} />
-                            </label>
+                            <Field>Fill
+                                <ColorInput aria-label="Fill" className="w-full" value={hex(firstPaint(o))} onChange={(e) => editor.updateSelected({ fill: e.target.value }, `fill-${o.id}`)} />
+                            </Field>
+                            <Field>Stroke
+                                <ColorInput aria-label="Stroke" className="w-full" value={hex(stroke)} onChange={(e) => editor.updateSelected({ stroke: e.target.value, strokeWidth: (stroke && strokeWidth) || 2 / scale }, `stroke-${o.id}`)} />
+                            </Field>
                         </div>
                     )}
-                    {o.type !== "image" && <NumberField label="Stroke width (mm)" value={(o.strokeWidth || 0) / PX_PER_MM} min={0} max={20} onCommit={(v) => editor.updateSelected({ strokeWidth: v * PX_PER_MM, stroke: v > 0 ? (o.stroke || "#000000") : null })} />}
-                    <label className="ds-field">Opacity · {Math.round(o.opacity * 100)}%
+                    {o.type !== "image" && <NumberField label="Stroke width (mm)" value={stroke ? strokeWidth * scale / PX_PER_MM : 0} min={0} max={20} onCommit={(v) => editor.updateSelected({ strokeWidth: v * PX_PER_MM / scale, stroke: v > 0 ? (stroke || "#000000") : null })} />}
+                    <Field>Opacity · {Math.round(o.opacity * 100)}%
                         <input aria-label="Opacity" type="range" min={0} max={100} value={Math.round(o.opacity * 100)} onChange={(e) => editor.updateSelected({ opacity: Number(e.target.value) / 100 }, `opacity-${o.id}`)} />
-                    </label>
+                    </Field>
                     <label className="flex items-center gap-2 text-xs">
                         <input type="checkbox" checked={!!o.shadow} onChange={(e) => editor.setShadow(e.target.checked)} /> Shadow
                     </label>
                 </section>
 
                 <section className="space-y-3">
-                    <h3 className="ds-section">Position & size</h3>
+                    <SectionTitle>Position & size</SectionTitle>
                     <div className="grid grid-cols-2 gap-2">
                         <NumberField label="X (mm)" value={center.x / PX_PER_MM - BLEED_MM} onCommit={(v) => editor.setPosition("x", v)} />
                         <NumberField label="Y (mm)" value={center.y / PX_PER_MM - BLEED_MM} onCommit={(v) => editor.setPosition("y", v)} />
@@ -170,19 +179,19 @@ export function PropertiesPanel({ editor, state, onClose }: { editor: DesignEdit
                             ["middle", "Align vertical center", AlignVerticalJustifyCenter],
                             ["bottom", "Align bottom", AlignVerticalJustifyEnd],
                         ] as const).map(([action, label, Icon]) => (
-                            <button type="button" key={action} title={label} aria-label={label} className="ds-icon" onClick={() => editor.transform(action)}><Icon /></button>
+                            <IconButton key={action} title={label} aria-label={label} onClick={() => editor.transform(action)}><Icon /></IconButton>
                         ))}
                     </div>
                     <div className="flex gap-2">
-                        <button type="button" className="ds-button flex-1" onClick={() => editor.transform("flipX")}><FlipHorizontal2 className="size-4" /> Flip H</button>
-                        <button type="button" className="ds-button flex-1" onClick={() => editor.transform("flipY")}><FlipVertical2 className="size-4" /> Flip V</button>
+                        <StudioButton className="flex-1" onClick={() => editor.transform("flipX")}><FlipHorizontal2 className="size-4" /> Flip H</StudioButton>
+                        <StudioButton className="flex-1" onClick={() => editor.transform("flipY")}><FlipVertical2 className="size-4" /> Flip V</StudioButton>
                     </div>
                     <div className="flex gap-2">
-                        <button type="button" className="ds-button flex-1" onClick={() => editor.transform("fit")}><Maximize className="size-4" /> Fit to label</button>
-                        <button type="button" className="ds-button flex-1" onClick={() => editor.transform("fill")}>Fill label</button>
+                        <StudioButton className="flex-1" onClick={() => editor.transform("fit")}><Maximize className="size-4" /> Fit to label</StudioButton>
+                        <StudioButton className="flex-1" onClick={() => editor.transform("fill")}>Fill label</StudioButton>
                     </div>
-                    <label className="ds-field">Arrange
-                        <select aria-label="Arrange" value="" onChange={(e) => {
+                    <Field>Arrange
+                        <Select aria-label="Arrange" value="" onChange={(e) => {
                             if (e.target.value) void editor.transform(e.target.value as "front" | "forward" | "backward" | "back");
                         }}>
                             <option value="">Choose order…</option>
@@ -190,15 +199,15 @@ export function PropertiesPanel({ editor, state, onClose }: { editor: DesignEdit
                             <option value="forward">Bring Forward</option>
                             <option value="backward">Send Backward</option>
                             <option value="back">Send to Back</option>
-                        </select>
-                    </label>
+                        </Select>
+                    </Field>
                 </section>
 
                 <section className="grid grid-cols-2 gap-2 border-t pt-4">
-                    {state.selected.length > 1 && <button type="button" className="ds-button" onClick={() => editor.group()}><Group className="size-4" /> Group</button>}
-                    {o.type === "group" && <button type="button" className="ds-button" onClick={() => editor.ungroup()}><Ungroup className="size-4" /> Ungroup</button>}
-                    <button type="button" className="ds-button" onClick={() => editor.duplicate()}><Copy className="size-4" /> Duplicate</button>
-                    <button type="button" className="ds-button text-red-600" onClick={() => editor.deleteSelected()}><Trash2 className="size-4" /> Delete</button>
+                    {state.selected.length > 1 && <StudioButton onClick={() => editor.group()}><Group className="size-4" /> Group</StudioButton>}
+                    {o.type === "group" && <StudioButton onClick={() => editor.ungroup()}><Ungroup className="size-4" /> Ungroup</StudioButton>}
+                    <StudioButton onClick={() => editor.duplicate()}><Copy className="size-4" /> Duplicate</StudioButton>
+                    <StudioButton className="text-red-600" onClick={() => editor.deleteSelected()}><Trash2 className="size-4" /> Delete</StudioButton>
                 </section>
             </div>
         </aside>
@@ -206,7 +215,7 @@ export function PropertiesPanel({ editor, state, onClose }: { editor: DesignEdit
 }
 
 function ImageControls({ editor, object }: { editor: DesignEditor; object: FabricObject }) {
-    const serialized = object.toObject();
+    const svg = object.getSrc?.().startsWith("data:image/svg") ?? false;
     const image = object as FabricObject & { getElement?: () => HTMLImageElement };
     const element = image.getElement?.();
     const iw = element?.naturalWidth || object.width;
@@ -222,24 +231,24 @@ function ImageControls({ editor, object }: { editor: DesignEditor; object: Fabri
 
     return (
         <section className="space-y-3">
-            <h3 className="ds-section">Image</h3>
-            <p className={`text-xs ${dpi < 150 && !String(serialized.src).startsWith("data:image/svg") ? "text-amber-700" : "text-neutral-500"}`}>Resolusi cetak: {Math.round(dpi)} DPI</p>
+            <SectionTitle>Image</SectionTitle>
+            <p className={`text-xs ${dpi < 150 && !svg ? "text-amber-700" : "text-neutral-500"}`}>Resolusi cetak: {Math.round(dpi)} DPI</p>
             <div className="grid grid-cols-3 gap-1">
-                <button type="button" className="ds-button" onClick={() => editor.maskImage("circle")}>Circle mask</button>
-                <button type="button" className="ds-button" onClick={() => editor.maskImage("rect")}>Round mask</button>
-                <button type="button" className="ds-button" onClick={() => editor.maskImage("none")}>No mask</button>
+                <StudioButton onClick={() => editor.maskImage("circle")}>Circle mask</StudioButton>
+                <StudioButton onClick={() => editor.maskImage("rect")}>Round mask</StudioButton>
+                <StudioButton onClick={() => editor.maskImage("none")}>No mask</StudioButton>
             </div>
             <details>
                 <summary className="cursor-pointer text-xs font-medium">Crop image</summary>
                 <div className="mt-2 space-y-2">
                     {["Left", "Top", "Right", "Bottom"].map((name, i) => (
-                        <label key={name} className="ds-field">{name} · {crop[i]}%
+                        <Field key={name}>{name} · {crop[i]}%
                             <input type="range" min={0} max={45} value={crop[i]} onChange={(e) => setCrop((c) => c.map((v, j) => j === i ? Number(e.target.value) : v))} />
-                        </label>
+                        </Field>
                     ))}
                     <div className="flex gap-2">
-                        <button type="button" className="ds-button flex-1" onClick={() => editor.cropImage(crop[0], crop[1], crop[2], crop[3])}>Apply crop</button>
-                        <button type="button" className="ds-button" onClick={() => { setCrop([0, 0, 0, 0]); void editor.cropImage(0, 0, 0, 0); }}>Reset</button>
+                        <StudioButton className="flex-1" onClick={() => editor.cropImage(crop[0], crop[1], crop[2], crop[3])}>Apply crop</StudioButton>
+                        <StudioButton onClick={() => { setCrop([0, 0, 0, 0]); void editor.cropImage(0, 0, 0, 0); }}>Reset</StudioButton>
                     </div>
                 </div>
             </details>

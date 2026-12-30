@@ -4,11 +4,14 @@
 import { useRef, useState } from "react";
 import {
     Barcode, Camera, Circle, Eye, EyeOff, Hexagon, Image as ImageIcon, Layers,
-    LayoutTemplate, Lock, Minus, Pencil, QrCode, Search, Square, Star, Trash2,
+    LayoutTemplate, Lock, Minus, Pencil, QrCode, Square, Star, Trash2,
     Triangle, Type, Upload, X, Frame, Group, Ungroup,
 } from "lucide-react";
 import type { DesignEditor, EditorSnapshot } from "@/lib/design-editor";
-import { ICONS, PHOTOS, TEMPLATES, TEXT_STYLES } from "./data";
+import type { TemplateSummary } from "@/models/design-template";
+import { ICONS, PHOTOS, TEXT_STYLES } from "./data";
+import { ColorInput, Description, EmptyState, Field, IconButton, Input, SearchInput, SectionTitle, StudioButton, TileButton } from "./StudioControls";
+import { TemplatePanel } from "./TemplatePanel";
 
 export type Panel = "text" | "photos" | "elements" | "templates" | "upload" | "layers";
 
@@ -21,13 +24,13 @@ export const PANELS = [
     { id: "layers", label: "Layers", icon: Layers },
 ] as const;
 
-export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfirm }: {
+export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onSelectTemplate }: {
     panel: Panel;
     editor: DesignEditor;
     state: EditorSnapshot;
     onClose: () => void;
     onWebcam: () => void;
-    onConfirm: (title: string, action: () => void) => void;
+    onSelectTemplate: (template: TemplateSummary) => void;
 }) {
     const [search, setSearch] = useState("");
     const [url, setUrl] = useState("");
@@ -61,7 +64,7 @@ export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfi
         >
             <Upload className="mx-auto mb-3 size-8 text-orange-500" />
             <p className="mb-3 text-sm font-medium">Seret file desain ke sini</p>
-            <button type="button" className="ds-button ds-primary w-full" onClick={() => input.current?.click()}>Pilih file desain</button>
+            <StudioButton variant="primary" className="w-full" onClick={() => input.current?.click()}>Pilih file desain</StudioButton>
             <p className="mt-3 text-xs leading-5 text-neutral-500">PNG, JPG, WebP maks. 30 MB<br />SVG maks. 60 MB</p>
             <input ref={input} type="file" multiple accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" aria-label="Upload gambar" onChange={(e) => {
                 if (e.target.files?.length) void editor.uploadFiles(Array.from(e.target.files));
@@ -71,20 +74,20 @@ export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfi
     );
 
     return (
-        <aside className="ds-sidebar" aria-label={`${title} panel`}>
+        <aside className="z-21 flex min-h-0 w-70 shrink-0 flex-col border-r border-neutral-200 bg-white max-[760px]:absolute max-[760px]:inset-x-0 max-[760px]:bottom-12.5 max-[760px]:h-[48%] max-[760px]:w-full max-[760px]:border-t max-[760px]:shadow-[0_-8px_24px_#00000012]" aria-label={`${title} panel`}>
             <div className="flex items-center justify-between px-4 pt-4 pb-3">
                 <h2 className="text-base font-semibold">{title}</h2>
-                <button type="button" className="ds-icon" aria-label="Close design panel" onClick={onClose}><X /></button>
+                <IconButton aria-label="Close design panel" onClick={onClose}><X /></IconButton>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5">
                 {panel === "text" && (
                     <div className="space-y-3">
-                        <p className="ds-description">Add your own text or choose a ready-made style.</p>
-                        <button type="button" className="ds-text-add text-3xl font-bold" onClick={() => editor.addText("heading")}>Add heading</button>
-                        <button type="button" className="ds-text-add text-xl font-medium" onClick={() => editor.addText("subheading")}>Add subheading</button>
-                        <button type="button" className="ds-text-add text-sm" onClick={() => editor.addText("body")}>Add a little bit of body text</button>
-                        <button type="button" className="ds-text-add text-base" onClick={() => editor.addText("curved")}>Add curved text</button>
-                        <h3 className="ds-section">Ready-made styles</h3>
+                        <Description>Add your own text or choose a ready-made style.</Description>
+                        <TileButton layout="row" className="text-3xl font-bold" onClick={() => editor.addText("heading")}>Add heading</TileButton>
+                        <TileButton layout="row" className="text-xl font-medium" onClick={() => editor.addText("subheading")}>Add subheading</TileButton>
+                        <TileButton layout="row" className="text-sm" onClick={() => editor.addText("body")}>Add a little bit of body text</TileButton>
+                        <TileButton layout="row" className="text-base" onClick={() => editor.addText("curved")}>Add curved text</TileButton>
+                        <SectionTitle>Ready-made styles</SectionTitle>
                         <div className="grid grid-cols-2 gap-2">
                             {TEXT_STYLES.map((style) => (
                                 <button type="button" key={style.name} className="flex h-24 items-center justify-center rounded-lg border bg-neutral-50 p-2 text-2xl hover:border-orange-400"
@@ -98,8 +101,8 @@ export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfi
                 {panel === "photos" && (
                     <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-2">
-                            <button type="button" className="ds-button" onClick={() => input.current?.click()}><Upload className="size-4" /> Upload</button>
-                            <button type="button" className="ds-button" onClick={onWebcam}><Camera className="size-4" /> Webcam</button>
+                            <StudioButton onClick={() => input.current?.click()}><Upload className="size-4" /> Upload</StudioButton>
+                            <StudioButton onClick={onWebcam}><Camera className="size-4" /> Webcam</StudioButton>
                         </div>
                         <input ref={input} type="file" multiple accept=".png,.jpg,.jpeg,.webp,.svg" className="hidden" aria-label="Upload foto" onChange={(e) => {
                             if (e.target.files?.length) void editor.uploadFiles(Array.from(e.target.files));
@@ -109,10 +112,10 @@ export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfi
                             e.preventDefault();
                             if (url.trim()) void editor.addImage(url.trim(), "Image");
                         }}>
-                            <label className="ds-field">Image URL
-                                <input type="url" required placeholder="https://..." value={url} onChange={(e) => setUrl(e.target.value)} />
-                            </label>
-                            <button type="submit" className="ds-button w-full">Tambahkan dari URL</button>
+                            <Field>Image URL
+                                <Input type="url" required placeholder="https://..." value={url} onChange={(e) => setUrl(e.target.value)} />
+                            </Field>
+                            <StudioButton type="submit" className="w-full">Tambahkan dari URL</StudioButton>
                         </form>
                         <SearchInput value={search} onChange={setSearch} placeholder="Cari foto" />
                         <div className="grid grid-cols-2 gap-2">
@@ -123,108 +126,82 @@ export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfi
                                 </button>
                             ))}
                         </div>
-                        {!PHOTOS.some((p) => p.name.toLowerCase().includes(query)) && <p className="ds-empty">Foto tidak ditemukan.</p>}
+                        {!PHOTOS.some((p) => p.name.toLowerCase().includes(query)) && <EmptyState>Foto tidak ditemukan.</EmptyState>}
                     </div>
                 )}
 
                 {panel === "elements" && (
                     <div className="space-y-5">
                         <section>
-                            <h3 className="ds-section">Shapes</h3>
+                            <SectionTitle>Shapes</SectionTitle>
                             <div className="grid grid-cols-3 gap-2">
                                 {([
                                     ["rect", "Rectangle", Square], ["ellipse", "Ellipse", Circle],
                                     ["triangle", "Triangle", Triangle], ["hexagon", "Hexagon", Hexagon],
                                     ["line", "Line", Minus], ["star", "Star", Star],
                                 ] as const).map(([kind, name, Icon]) => (
-                                    <button type="button" key={kind} className="ds-element" onClick={() => editor.addShape(kind)}><Icon className="size-6" /><span>{name}</span></button>
+                                    <TileButton key={kind} onClick={() => editor.addShape(kind)}><Icon className="size-6" /><span>{name}</span></TileButton>
                                 ))}
                             </div>
                         </section>
                         <section>
-                            <h3 className="ds-section">Draw</h3>
-                            <button type="button" aria-pressed={state.drawing} className={`ds-button w-full ${state.drawing ? "ds-primary" : ""}`} onClick={() => editor.setDrawing(!state.drawing)}>
+                            <SectionTitle>Draw</SectionTitle>
+                            <StudioButton aria-pressed={state.drawing} className="w-full" variant={state.drawing ? "primary" : "default"} onClick={() => editor.setDrawing(!state.drawing)}>
                                 <Pencil className="size-4" />{state.drawing ? "Selesai menggambar" : "Free Draw"}
-                            </button>
+                            </StudioButton>
                             <div className="mt-2 grid grid-cols-[40px_1fr] items-center gap-3">
-                                <input aria-label="Warna kuas" type="color" value={state.brushColor} onChange={(e) => editor.setBrush(e.target.value, state.brushWidth)} className="ds-color" />
-                                <label className="ds-field">Tebal {state.brushWidth.toFixed(1)} mm
+                                <ColorInput aria-label="Warna kuas" value={state.brushColor} onChange={(e) => editor.setBrush(e.target.value, state.brushWidth)} />
+                                <Field>Tebal {state.brushWidth.toFixed(1)} mm
                                     <input aria-label="Tebal kuas" type="range" min={0.1} max={3} step={0.1} value={state.brushWidth} onChange={(e) => editor.setBrush(state.brushColor, Number(e.target.value))} />
-                                </label>
+                                </Field>
                             </div>
                         </section>
                         <section>
                             <div className="flex items-center justify-between">
-                                <h3 className="ds-section">Icons</h3>
-                                <input aria-label="Warna ikon" type="color" className="ds-color" value={iconColor} onChange={(e) => setIconColor(e.target.value)} />
+                                <SectionTitle>Icons</SectionTitle>
+                                <ColorInput aria-label="Warna ikon" value={iconColor} onChange={(e) => setIconColor(e.target.value)} />
                             </div>
                             <div className="mt-2 grid grid-cols-3 gap-2">
                                 {ICONS.map((icon) => (
-                                    <button type="button" key={icon.name} className="ds-element" onClick={() => editor.addIcon(icon, iconColor)}>
+                                    <TileButton key={icon.name} onClick={() => editor.addIcon(icon, iconColor)}>
                                         <svg viewBox="0 0 100 100" className="size-7" aria-hidden="true"><path d={icon.path} fill={iconColor} fillRule="evenodd" /></svg>
                                         <span>{icon.name}</span>
-                                    </button>
+                                    </TileButton>
                                 ))}
                             </div>
                         </section>
                         <section>
-                            <h3 className="ds-section">Frames</h3>
+                            <SectionTitle>Frames</SectionTitle>
                             <div className="grid grid-cols-2 gap-2">
-                                <button type="button" className="ds-element" onClick={() => editor.addFrame("circle")}><Circle className="size-6" /><span>Circle frame</span></button>
-                                <button type="button" className="ds-element" onClick={() => editor.addFrame("rect")}><Frame className="size-6" /><span>Rectangle frame</span></button>
+                                <TileButton onClick={() => editor.addFrame("circle")}><Circle className="size-6" /><span>Circle frame</span></TileButton>
+                                <TileButton onClick={() => editor.addFrame("rect")}><Frame className="size-6" /><span>Rectangle frame</span></TileButton>
                             </div>
                         </section>
                         <section className="space-y-2">
-                            <h3 className="ds-section">QR Code</h3>
-                            <input className="ds-input" aria-label="Konten QR code" maxLength={500} value={code} onChange={(e) => setCode(e.target.value)} />
-                            <button type="button" className="ds-button w-full" onClick={() => editor.addCode("qr", code)}><QrCode className="size-4" /> Create QR Code</button>
+                            <SectionTitle>QR Code</SectionTitle>
+                            <Input aria-label="Konten QR code" maxLength={500} value={code} onChange={(e) => setCode(e.target.value)} />
+                            <StudioButton className="w-full" onClick={() => editor.addCode("qr", code)}><QrCode className="size-4" /> Create QR Code</StudioButton>
                         </section>
                         <section className="space-y-2">
-                            <h3 className="ds-section">Barcode</h3>
-                            <input className="ds-input" aria-label="Konten barcode" maxLength={40} value={barcode} onChange={(e) => setBarcode(e.target.value)} />
-                            <button type="button" className="ds-button w-full" onClick={() => editor.addCode("barcode", barcode)}><Barcode className="size-4" /> Create Barcode</button>
+                            <SectionTitle>Barcode</SectionTitle>
+                            <Input aria-label="Konten barcode" maxLength={40} value={barcode} onChange={(e) => setBarcode(e.target.value)} />
+                            <StudioButton className="w-full" onClick={() => editor.addCode("barcode", barcode)}><Barcode className="size-4" /> Create Barcode</StudioButton>
                         </section>
                     </div>
                 )}
 
-                {panel === "templates" && (
-                    <div className="space-y-4">
-                        <SearchInput value={search} onChange={setSearch} placeholder="Cari makanan, minuman, kosmetik…" />
-                        <p className="ds-description">{TEMPLATES.filter((t) => `${t.name} ${t.category}`.toLowerCase().includes(query)).length} template tersedia</p>
-                        <div className="grid grid-cols-2 gap-2">
-                            {TEMPLATES.filter((t) => `${t.name} ${t.category}`.toLowerCase().includes(query)).map((t) => {
-                                const icon = ICONS.find((i) => i.name === t.icon)!;
-                                return (
-                                    <button type="button" key={t.id} aria-label={`Gunakan template ${t.name}`} className="overflow-hidden rounded-lg border text-left hover:border-orange-400" onClick={() => {
-                                        const apply = () => { void editor.applyTemplate(t, icon.path); };
-                                        if (state.objects.length) onConfirm("Ganti desain pada varian ini dengan template?", apply);
-                                        else apply();
-                                    }}>
-                                        <div className="flex aspect-square flex-col items-center justify-center p-2 text-center" style={{ background: t.background, color: t.foreground }}>
-                                            <svg viewBox="0 0 100 100" className="mb-1 size-5" aria-hidden="true"><path d={icon.path} fill={t.accent} fillRule="evenodd" /></svg>
-                                            <span className="text-[7px] tracking-wider">{t.eyebrow}</span>
-                                            <span className="my-1 whitespace-pre-line text-lg leading-none font-bold" style={{ fontFamily: t.font }}>{t.title}</span>
-                                            <span className="text-[6px]">{t.subtitle}</span>
-                                        </div>
-                                        <span className="block p-2 text-xs font-medium">{t.name}</span>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                        {!TEMPLATES.some((t) => `${t.name} ${t.category}`.toLowerCase().includes(query)) && <p className="ds-empty">Template tidak ditemukan.</p>}
-                    </div>
-                )}
+                {panel === "templates" && <TemplatePanel onSelect={onSelectTemplate} />}
 
                 {panel === "upload" && (
                     <div className="space-y-4">
                         {uploadArea}
-                        <h3 className="ds-section">File desain</h3>
-                        {!state.doc.uploads.length && <p className="ds-empty">Belum ada file desain.</p>}
+                        <SectionTitle>File desain</SectionTitle>
+                        {!state.doc.uploads.length && <EmptyState>Belum ada file desain.</EmptyState>}
                         <div className="grid grid-cols-2 gap-2">
                             {state.doc.uploads.map((u) => (
                                 <div key={u.id} className="relative overflow-hidden rounded-lg border">
                                     <button type="button" className="block w-full" aria-label={`Tambah ${u.name}`} onClick={() => editor.addImage(u.src, u.name)}>
-                                        <img src={u.src} alt="" className="ds-checker aspect-square w-full object-contain" />
+                                        <img src={u.src} alt="" className="bg-checkerboard aspect-square w-full object-contain" />
                                         <span className="block truncate p-2 text-left text-xs">{u.name}</span>
                                     </button>
                                     <button type="button" aria-label={`Hapus upload ${u.name}`} className="absolute top-1 right-1 rounded bg-white/90 p-1 text-neutral-600 shadow hover:text-red-600" onClick={() => editor.removeUpload(u.id)}><Trash2 className="size-3.5" /></button>
@@ -237,10 +214,10 @@ export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfi
                 {panel === "layers" && (
                     <div className="space-y-3">
                         <div className="flex gap-2">
-                            <button type="button" className="ds-button flex-1" disabled={state.selected.length < 2} onClick={() => editor.group()}><Group className="size-4" /> Group</button>
-                            <button type="button" className="ds-button flex-1" disabled={state.active?.type !== "group"} onClick={() => editor.ungroup()}><Ungroup className="size-4" /> Ungroup</button>
+                            <StudioButton className="flex-1" disabled={state.selected.length < 2} onClick={() => editor.group()}><Group className="size-4" /> Group</StudioButton>
+                            <StudioButton className="flex-1" disabled={state.active?.type !== "group"} onClick={() => editor.ungroup()}><Ungroup className="size-4" /> Ungroup</StudioButton>
                         </div>
-                        {!state.objects.length && <p className="ds-empty">Belum ada layer. Tambahkan teks, gambar, atau elemen.</p>}
+                        {!state.objects.length && <EmptyState>Belum ada layer. Tambahkan teks, gambar, atau elemen.</EmptyState>}
                         <div className="space-y-1">
                             {[...state.objects].reverse().map((o) => (
                                 <div key={o.id} draggable={!o.locked && renaming !== o.id}
@@ -253,7 +230,7 @@ export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfi
                                     }}
                                     className={`flex items-center gap-1 rounded-lg border p-1 ${state.selected.includes(o) ? "border-orange-400 bg-orange-50" : "border-transparent hover:bg-neutral-50"}`}>
                                     {renaming === o.id ? (
-                                        <input autoFocus className="ds-input min-w-0 flex-1" aria-label="Nama layer" maxLength={100}
+                                        <Input autoFocus className="min-w-0 flex-1" aria-label="Nama layer" maxLength={100}
                                             defaultValue={o.name || ""}
                                             onFocus={(e) => e.currentTarget.select()}
                                             onBlur={(e) => finishRename(o.id, e.currentTarget.value)}
@@ -271,9 +248,9 @@ export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfi
                                             <span className={`truncate ${o.visible ? "" : "text-neutral-400"}`}>{o.name || o.text || o.type}</span>
                                         </button>
                                     )}
-                                    <button type="button" className="ds-icon ds-icon-sm" aria-label={`${o.visible ? "Hide" : "Show"} ${o.name || "layer"}`} onClick={() => editor.updateLayer(o.id, "visible")}>{o.visible ? <Eye /> : <EyeOff />}</button>
-                                    <button type="button" className="ds-icon ds-icon-sm" aria-label={`${o.locked ? "Unlock" : "Lock"} ${o.name || "layer"}`} onClick={() => editor.updateLayer(o.id, "locked")}>{o.locked ? <Lock /> : <UnlockIcon />}</button>
-                                    <button type="button" className="ds-icon ds-icon-sm" disabled={o.locked} aria-label={`Delete ${o.name || "layer"}`} onClick={() => editor.updateLayer(o.id, "delete")}><Trash2 /></button>
+                                    <IconButton size="sm" aria-label={`${o.visible ? "Hide" : "Show"} ${o.name || "layer"}`} onClick={() => editor.updateLayer(o.id, "visible")}>{o.visible ? <Eye /> : <EyeOff />}</IconButton>
+                                    <IconButton size="sm" aria-label={`${o.locked ? "Unlock" : "Lock"} ${o.name || "layer"}`} onClick={() => editor.updateLayer(o.id, "locked")}>{o.locked ? <Lock /> : <UnlockIcon />}</IconButton>
+                                    <IconButton size="sm" disabled={o.locked} aria-label={`Delete ${o.name || "layer"}`} onClick={() => editor.updateLayer(o.id, "delete")}><Trash2 /></IconButton>
                                 </div>
                             ))}
                         </div>
@@ -282,10 +259,10 @@ export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfi
 
                 {panel !== "layers" && (
                     <section className="mt-6 border-t pt-4">
-                        <h3 className="ds-section">Background</h3>
+                        <SectionTitle>Background</SectionTitle>
                         <div className="mt-2 flex items-center gap-2">
-                            <input type="color" aria-label="Warna background" className="ds-color" value={state.doc.variants[state.doc.active].background === "transparent" ? "#ffffff" : state.doc.variants[state.doc.active].background} onChange={(e) => editor.setBackground(e.target.value)} />
-                            <button type="button" className="ds-button flex-1" onClick={() => editor.setBackground("transparent")}>Transparan</button>
+                            <ColorInput aria-label="Warna background" value={state.doc.variants[state.doc.active].background === "transparent" ? "#ffffff" : state.doc.variants[state.doc.active].background} onChange={(e) => editor.setBackground(e.target.value)} />
+                            <StudioButton className="flex-1" onClick={() => editor.setBackground("transparent")}>Transparan</StudioButton>
                         </div>
                     </section>
                 )}
@@ -296,13 +273,4 @@ export function StudioSidebar({ panel, editor, state, onClose, onWebcam, onConfi
 
 function UnlockIcon() {
     return <Lock className="opacity-30" />;
-}
-
-function SearchInput({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
-    return (
-        <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-neutral-400" />
-            <input className="ds-input pl-9" aria-label={placeholder} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
-        </div>
-    );
 }

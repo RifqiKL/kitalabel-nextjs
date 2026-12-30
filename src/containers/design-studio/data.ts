@@ -1,13 +1,3 @@
-import type { LabelTemplate } from "@/models/design-studio";
-
-export const FONTS = [
-    "Poppins", "Roboto", "Arial", "Georgia", "Times New Roman", "Courier New",
-    "Verdana", "Trebuchet MS", "Impact", "Abhaya Libre", "Acme", "Alfa Slab One",
-    "Allura", "Caveat Brush", "Courgette", "Londrina Solid", "Mr Dafoe", "Oswald",
-];
-
-export const GOOGLE_FONTS_URL = "https://fonts.googleapis.com/css?family=Roboto:400,400i,700,700i|Poppins:400,400i,700,700i|Abhaya+Libre:400,400i,700,700i|Acme|Alfa+Slab+One|Allura|Caveat+Brush|Courgette|Londrina+Solid|Mr+Dafoe|Oswald:400,700&display=swap";
-
 export const PHOTOS = [
     ["photos/organic-coffee-jar.webp", "Kopi organik"],
     ["photos/botanical-amber-jar.webp", "Jar botanical"],
@@ -46,17 +36,6 @@ export const ICONS = [
     { name: "Bunga", path: "M50 5C65 5 65 24 62 30C78 17 94 30 84 43C80 48 74 50 70 51C94 55 94 76 76 78C68 78 64 73 61 70C68 94 43 101 39 82C38 77 39 73 39 70C22 88 5 72 15 59C19 54 25 52 30 50C5 43 10 20 27 22C34 23 38 28 40 31C37 17 40 5 50 5Z" },
     { name: "Petir", path: "M57 4L15 55H43L35 96L86 40H56Z" },
     { name: "Centang", path: "M50 4A46 46 0 1 0 50 96A46 46 0 1 0 50 4ZM43 70L23 50L31 42L43 54L70 27L78 35Z" },
-];
-
-export const TEMPLATES: LabelTemplate[] = [
-    { id: "coffee", name: "Kopi Nusantara", category: "Minuman", eyebrow: "ROASTED WITH LOVE", title: "Kopi\nNusantara", subtitle: "100% ARABICA · 250 G", background: "#3d2b22", foreground: "#fff4dc", accent: "#d9a066", font: "Georgia", icon: "Kopi" },
-    { id: "honey", name: "Madu Alami", category: "Makanan", eyebrow: "PURE & NATURAL", title: "Madu Alami", subtitle: "DARI LEBAH PILIHAN", background: "#fff3cf", foreground: "#70430e", accent: "#e5a52b", font: "Abhaya Libre", icon: "Bunga" },
-    { id: "botanical", name: "Botanical Serum", category: "Kosmetik", eyebrow: "DAILY CARE", title: "Botanical", subtitle: "NATURAL FACE SERUM", background: "#e5ecdf", foreground: "#284b38", accent: "#6f9471", font: "Georgia", icon: "Daun" },
-    { id: "chili", name: "Sambal Pedas", category: "Makanan", eyebrow: "RESEP RUMAHAN", title: "SAMBAL", subtitle: "PEDAS NIKMAT · 150 G", background: "#b83b28", foreground: "#fff5e6", accent: "#f4b860", font: "Oswald", icon: "Petir" },
-    { id: "lemon", name: "Lemon Fresh", category: "Minuman", eyebrow: "FRESHLY MADE", title: "Lemon Fresh", subtitle: "100% NATURAL JUICE", background: "#fff8b8", foreground: "#315b32", accent: "#e5bd24", font: "Courgette", icon: "Tetesan" },
-    { id: "handmade", name: "Handmade", category: "Umum", eyebrow: "MADE FOR YOU", title: "Handmade", subtitle: "WITH LOVE & CARE", background: "#f7e5e5", foreground: "#793e49", accent: "#c77d86", font: "Allura", icon: "Hati" },
-    { id: "premium", name: "Premium Collection", category: "Umum", eyebrow: "EST. 2026", title: "PREMIUM", subtitle: "SPECIAL COLLECTION", background: "#1d2430", foreground: "#f5dfb0", accent: "#c6a568", font: "Georgia", icon: "Mahkota" },
-    { id: "herbal", name: "Jamu Herbal", category: "Minuman", eyebrow: "WARISAN ALAM", title: "Jamu Herbal", subtitle: "BAHAN ALAMI PILIHAN", background: "#e9f0d2", foreground: "#4b5725", accent: "#9ca94e", font: "Abhaya Libre", icon: "Daun" },
 ];
 
 export const TEXT_STYLES = [

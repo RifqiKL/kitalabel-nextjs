@@ -1,13 +1,42 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { directions, finishes, LABEL_TIERS, materials, packings, rp, shapes } from "@/containers/produk/data";
-import { fetchPrices, readQuote, type PriceTable } from "@/containers/produk/price";
-import { labelSpecSchema, type LabelSpec } from "@/models/design-studio";
+import { pricePayload, readQuote, type Quote } from "@/containers/produk/price";
+import { useLabelPrices } from "@/hooks/useLabelPrices";
+import { cn } from "@/lib/utils";
+import { BLEED_MM, labelSpecSchema, maxLabelSize, MIN_LABEL_MM, type LabelSpec } from "@/models/design-studio";
+import { DimensionInput, QuantityInput, selectedClass, SpecLabel, SpecSelect, SpecTile, surfaceClass, type SpecOption } from "./SpecificationControls";
+import { StudioButton, studioButton } from "./StudioControls";
+
+const MATERIAL_OPTIONS: SpecOption<LabelSpec["material"]>[] = (["film_white", "film_silver", "film_trans", "paper_white"] as const)
+    .map((value) => ({ value, label: materials[value].name, image: materials[value].image, photo: true }));
+const FINISH_OPTIONS = finishes.map((f) => ({ value: f.id, label: f.name, image: f.image }));
+const PACKING_OPTIONS = packings.map((p) => ({ value: p.id, label: p.name, image: p.image }));
+const VARIANT_OPTIONS = [1, 2, 3, 4, 5].map((value) => ({ value, label: `${value} Desain` }));
+
+const actionClass = "min-h-10.5 rounded-lg px-3.5 text-sm font-normal";
+const isTier = (quantity: number) => (LABEL_TIERS as readonly number[]).includes(quantity);
+const sameSides = (shape: LabelSpec["shape"]) => shape === "Circle" || shape === "Square";
+const inputValue = (value: number) => Number.isNaN(value) ? "" : value;
+/** Identifies a price request. All tiers share one request; each custom quantity needs its own. */
+const priceKey = (spec: LabelSpec, quantity = spec.quantity) => JSON.stringify(pricePayload({ ...spec, varian: "default" }, quantity));
+
+function Price({ quote, checked, loading }: { quote: Quote | null; checked: boolean; loading: boolean }) {
+    if (!checked) return <span className="text-sm font-bold text-gray-900">Cek Harga</span>;
+    if (loading) return <span className="text-sm text-gray-500">Menghitung…</span>;
+    if (!quote) return <span className="text-sm text-gray-400">—</span>;
+    if (quote.masked) return <span className="text-sm font-bold text-gray-900">Hubungi sales</span>;
+    return (
+        <span className="block leading-tight">
+            <span className="block text-sm font-bold text-gray-900">{rp(quote.total)}</span>
+            <span className="block text-xs text-[#e67c00]">{rp(quote.perPcs)}/pcs</span>
+        </span>
+    );
+}
 
 export function SpecificationDialog({ initial, onSubmit, onClose, editing = false, draft, onResume }: {
     initial: LabelSpec;
@@ -17,49 +46,57 @@ export function SpecificationDialog({ initial, onSubmit, onClose, editing = fals
     draft?: boolean;
     onResume?: () => void;
 }) {
+    const id = useId();
     const [spec, setSpec] = useState<LabelSpec>(initial);
-    const [custom, setCustom] = useState(!(LABEL_TIERS as readonly number[]).includes(initial.quantity));
-    const [prices, setPrices] = useState<{ key: string; table: PriceTable | null } | null>(null);
-    const [retry, setRetry] = useState(0);
+    const [custom, setCustom] = useState(!isTier(initial.quantity));
+    const [customQty, setCustomQty] = useState(isTier(initial.quantity) ? "" : String(initial.quantity));
+    // An existing design already has a price, so load it without another click.
+    const [checked, setChecked] = useState<LabelSpec | null>(editing ? initial : null);
+
     const validation = useMemo(() => labelSpecSchema.safeParse(spec), [spec]);
-    const key = JSON.stringify(spec);
+    const maxSize = maxLabelSize(spec.material);
+    const validSize = (value: number) => value >= MIN_LABEL_MM && value <= maxSize;
+    const sizeValid = validSize(spec.w) && validSize(spec.h);
+    const sizeHint = `Ukuran akhir ${MIN_LABEL_MM}–${maxSize} mm untuk ${materials[spec.material].name}.`;
+    const quantityError = custom && customQty !== "" && sizeValid && !validation.success;
 
-    useEffect(() => {
-        if (!validation.success) return;
-        const controller = new AbortController();
-        const timer = window.setTimeout(() => {
-            fetchPrices({ ...validation.data, varian: "default" }, validation.data.quantity, controller.signal)
-                .then((table) => {
-                    if (!controller.signal.aborted) setPrices({ key, table });
-                })
-                .catch(() => {
-                    if (!controller.signal.aborted) setPrices({ key, table: null });
-                });
-        }, 350);
-        return () => {
-            window.clearTimeout(timer);
-            controller.abort();
-        };
-    }, [key, validation, retry]);
-
-    const table = prices?.key === key ? prices.table : null;
-    const loading = validation.success && prices?.key !== key;
-    const quote = readQuote(table, spec.quantity);
+    const tiersChecked = !!checked && priceKey(checked, LABEL_TIERS[0]) === priceKey(spec, LABEL_TIERS[0]);
+    const priceChecked = tiersChecked && !!checked && (isTier(spec.quantity) || priceKey(checked) === priceKey(spec));
+    const { table, loading, retry } = useLabelPrices(tiersChecked ? checked : null);
+    const failed = tiersChecked && !loading && !table;
+    const canCheck = validation.success && (!priceChecked || failed);
+    const canSubmit = validation.success && priceChecked && !loading;
 
     function update<K extends keyof LabelSpec>(field: K, value: LabelSpec[K]) {
         setSpec((current) => ({ ...current, [field]: value }));
     }
 
     function setShape(shape: LabelSpec["shape"]) {
-        setSpec((s) => ({ ...s, shape, h: shape === "Circle" || shape === "Square" ? s.w : s.h }));
+        setSpec((s) => ({ ...s, shape, h: sameSides(shape) ? s.w : s.h }));
     }
 
     function setDimension(axis: "w" | "h", value: number) {
-        setSpec((s) => ({
-            ...s,
-            [axis]: value,
-            ...(s.shape === "Circle" || s.shape === "Square" ? { w: value, h: value } : {}),
-        }));
+        setSpec((s) => sameSides(s.shape) ? { ...s, w: value, h: value } : { ...s, [axis]: value });
+    }
+
+    function setCustomQuantity(value: string) {
+        setCustom(true);
+        setCustomQty(value);
+        update("quantity", value === "" ? NaN : Number(value));
+    }
+
+    function checkPrice() {
+        if (!canCheck || !validation.success) return;
+        if (priceChecked) retry();
+        else setChecked(validation.data);
+    }
+
+    // Browsers skip implicit submission while the submit button is disabled.
+    function onKeyDown(e: KeyboardEvent<HTMLFormElement>) {
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement && canCheck) {
+            e.preventDefault();
+            checkPrice();
+        }
     }
 
     return (
@@ -67,120 +104,124 @@ export function SpecificationDialog({ initial, onSubmit, onClose, editing = fals
             title="Atur Spesifikasi Label"
             description="Isi spesifikasi, cek harga, lalu mulai desain."
             onClose={onClose}
-            className="max-w-4xl"
+            className="max-w-[1120px] text-gray-900 backdrop:bg-gray-900/70 [&_h2]:text-[22px] [&_header_p]:text-gray-600 max-sm:[&_header]:px-4"
         >
-            <form className="flex min-h-0 flex-col" onSubmit={(e) => {
+            <form noValidate className="flex min-h-0 flex-col" onKeyDown={onKeyDown} onSubmit={(e) => {
                 e.preventDefault();
-                if (validation.success) onSubmit(validation.data);
+                if (canSubmit && validation.success) onSubmit(validation.data);
             }}>
-                <div className="overflow-y-auto px-6 pb-5">
+                <div className="min-h-0 overflow-y-auto px-4 pt-2 pb-3 sm:px-6 lg:px-10">
                     {draft && onResume && (
-                        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-orange-200 bg-orange-50 p-3 text-sm">
                             <span>Ada desain yang tersimpan di browser ini.</span>
-                            <button type="button" className="ds-button ds-primary" onClick={onResume}>Lanjutkan desain</button>
+                            <StudioButton variant="primary" onClick={onResume}>Lanjutkan desain</StudioButton>
                         </div>
                     )}
-                    <div className="grid gap-7 md:grid-cols-2">
-                        <div className="space-y-5">
-                            <fieldset>
-                                <legend className="ds-label">Bentuk</legend>
-                                <div className="grid grid-cols-4 gap-2">
+                    <div className="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-[minmax(0,9fr)_minmax(0,12fr)] lg:gap-9">
+                        <div className="space-y-4 md:py-5 lg:pl-4">
+                            <div role="group" aria-labelledby={`${id}-shape`}>
+                                <SpecLabel id={`${id}-shape`}>Bentuk</SpecLabel>
+                                <div className="grid grid-cols-4 gap-2 lg:gap-3">
                                     {shapes.map((shape) => (
-                                        <button type="button" key={shape.id} aria-pressed={spec.shape === shape.id} onClick={() => setShape(shape.id)} className="ds-choice">
-                                            <img src={shape.image} alt="" className="h-10 w-12 object-contain" />
-                                            <span>{shape.id}</span>
-                                        </button>
+                                        <SpecTile key={shape.id} image={shape.image} label={shape.id} className="h-21"
+                                            aria-pressed={spec.shape === shape.id} onClick={() => setShape(shape.id)} />
                                     ))}
                                 </div>
-                                {spec.shape === "Custom" && <p className="mt-2 text-xs text-neutral-500">Custom menggunakan garis potong bergelombang.</p>}
-                            </fieldset>
-                            <fieldset>
-                                <legend className="ds-label">Ukuran (mm)</legend>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <label className="ds-field">Lebar Desain
-                                        <input aria-label="Lebar Desain" type="number" min={30} max={277} step="any" required value={Number.isNaN(spec.w) ? "" : spec.w} onChange={(e) => setDimension("w", e.target.valueAsNumber)} />
-                                    </label>
-                                    <label className="ds-field">Tinggi Desain
-                                        <input aria-label="Tinggi Desain" type="number" min={30} max={277} step="any" required value={Number.isNaN(spec.h) ? "" : spec.h} onChange={(e) => setDimension("h", e.target.valueAsNumber)} />
-                                    </label>
-                                </div>
-                                <p className="mt-1 text-xs text-neutral-500">Ukuran akhir 30–277 mm. Bleed 1,5 mm ditambahkan di setiap sisi.</p>
-                            </fieldset>
-                            <div className="grid grid-cols-2 gap-3">
-                                <label className="ds-field">Bahan
-                                    <select value={spec.material} onChange={(e) => update("material", e.target.value as LabelSpec["material"])}>
-                                        {(["film_white", "film_silver", "film_trans", "paper_white"] as const).map((id) => <option key={id} value={id}>{materials[id].name}</option>)}
-                                    </select>
-                                </label>
-                                <label className="ds-field">Finishing
-                                    <select value={spec.lam} onChange={(e) => update("lam", e.target.value as LabelSpec["lam"])}>
-                                        {finishes.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                                    </select>
-                                </label>
-                                <label className="ds-field">Varian
-                                    <select value={spec.variants} onChange={(e) => update("variants", Number(e.target.value))}>
-                                        {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} Desain</option>)}
-                                    </select>
-                                </label>
-                                <label className="ds-field">Sheet / Roll
-                                    <select value={spec.out} onChange={(e) => update("out", e.target.value as LabelSpec["out"])}>
-                                        {packings.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                    </select>
-                                </label>
+                                {spec.shape === "Custom" && <p className="mt-2 text-xs text-gray-500">Custom menggunakan garis potong bergelombang.</p>}
                             </div>
-                            <p className="-mt-3 text-xs text-neutral-500">{materials[spec.material].name}: {materials[spec.material].use}.</p>
-                            <fieldset disabled={spec.out === "sheet"} className="disabled:opacity-50">
-                                <legend className="ds-label">Arah Roll</legend>
-                                <div className="grid grid-cols-4 gap-2">
-                                    {directions.map((d) => (
-                                        <button type="button" key={d.id} aria-pressed={spec.arah === d.id} onClick={() => update("arah", d.id)} className="ds-choice">
-                                            <img src={d.image} alt="" className="h-9 w-10 object-contain" />
-                                            <span>{d.name}</span>
-                                        </button>
+
+                            <div role="group" aria-labelledby={`${id}-size`}>
+                                <SpecLabel id={`${id}-size`} required suffix="(mm)" info={`${sizeHint} Bleed ${BLEED_MM.toLocaleString("id-ID")} mm ditambahkan di setiap sisi.`}>
+                                    Ukuran
+                                </SpecLabel>
+                                <div className="grid grid-cols-2 gap-3 lg:gap-6">
+                                    {([["w", "Lebar Desain"], ["h", "Tinggi Desain"]] as const).map(([axis, label]) => (
+                                        <DimensionInput key={axis} label={label} min={MIN_LABEL_MM} max={maxSize} step="any" required
+                                            aria-invalid={!validSize(spec[axis])}
+                                            value={inputValue(spec[axis])} onChange={(e) => setDimension(axis, e.target.valueAsNumber)} />
                                     ))}
                                 </div>
-                            </fieldset>
-                        </div>
-                        <fieldset className="space-y-2">
-                            <legend className="ds-label">Kuantitas</legend>
-                            {LABEL_TIERS.map((quantity) => {
-                                const q = readQuote(table, quantity);
-                                return (
-                                    <button type="button" key={quantity} aria-pressed={!custom && spec.quantity === quantity}
-                                        className="ds-quantity"
-                                        onClick={() => { setCustom(false); update("quantity", quantity); }}>
-                                        <span className="font-semibold">{quantity.toLocaleString("id-ID")} <span className="font-normal text-neutral-500">pcs</span></span>
-                                        <span className="text-right text-sm">
-                                            {loading ? <LoaderCircle className="size-4 animate-spin" /> : q ? (q.masked ? "Hubungi sales" : <><span className="block font-semibold">{rp(q.total)}</span><span className="text-xs text-orange-600">{rp(q.perPcs)}/pcs</span></>) : "—"}
-                                        </span>
-                                    </button>
-                                );
-                            })}
-                            <button type="button" aria-pressed={custom} className="ds-quantity" onClick={() => {
-                                setCustom(true);
-                                if ((LABEL_TIERS as readonly number[]).includes(spec.quantity)) update("quantity", 10000);
-                            }}>
-                                <span className="font-semibold">Kuantitas Kustom</span>
-                                {custom && quote && <span>{quote.masked ? "Hubungi sales" : rp(quote.total)}</span>}
-                            </button>
-                            {custom && (
-                                <label className="ds-field">Jumlah (pcs)
-                                    <input type="number" min={1} max={10_000_000} step={1} required value={Number.isNaN(spec.quantity) ? "" : spec.quantity} onChange={(e) => update("quantity", e.target.valueAsNumber)} />
-                                </label>
-                            )}
-                            {!loading && validation.success && !table && (
-                                <div role="status" className="rounded-lg bg-neutral-100 p-3 text-xs text-neutral-600">
-                                    Harga belum dapat dimuat. Kamu tetap bisa mulai mendesain.{" "}
-                                    <button type="button" className="font-semibold underline" onClick={() => { setPrices(null); setRetry((r) => r + 1); }}>Coba lagi</button>
+                                {!sizeValid && <p role="alert" className="mt-2 text-xs text-red-600">{sizeHint}</p>}
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:gap-x-6">
+                                <div className="min-w-0">
+                                    <SpecLabel id={`${id}-material`} required info={MATERIAL_OPTIONS.map((o) => (
+                                        <span key={o.value} className="block"><strong>{o.label}:</strong> {materials[o.value].use}.</span>
+                                    ))}>Bahan</SpecLabel>
+                                    <SpecSelect labelledBy={`${id}-material`} value={spec.material} options={MATERIAL_OPTIONS} onChange={(v) => update("material", v)} />
                                 </div>
-                            )}
-                        </fieldset>
+                                <div className="min-w-0">
+                                    <SpecLabel id={`${id}-finish`}>Finishing</SpecLabel>
+                                    <SpecSelect labelledBy={`${id}-finish`} value={spec.lam} options={FINISH_OPTIONS} onChange={(v) => update("lam", v)} />
+                                </div>
+                                <div className="min-w-0">
+                                    <SpecLabel id={`${id}-variants`}>Varian</SpecLabel>
+                                    <SpecSelect labelledBy={`${id}-variants`} value={spec.variants} options={VARIANT_OPTIONS} onChange={(v) => update("variants", v)} />
+                                </div>
+                                <div className="min-w-0">
+                                    <SpecLabel id={`${id}-packing`}>Sheet / Roll</SpecLabel>
+                                    <SpecSelect labelledBy={`${id}-packing`} value={spec.out} options={PACKING_OPTIONS} onChange={(v) => update("out", v)} />
+                                </div>
+                            </div>
+
+                            <div role="group" aria-labelledby={`${id}-direction`}>
+                                <SpecLabel id={`${id}-direction`} infoAbove info="Arah label saat keluar dari roll. Pilih Roll pada Sheet / Roll untuk mengubahnya.">Arah Roll</SpecLabel>
+                                <div className="grid grid-cols-4 gap-2 lg:gap-3" title={spec.out === "sheet" ? "Pilih Roll untuk mengubah arah" : undefined}>
+                                    {directions.map((d) => (
+                                        <SpecTile key={d.id} image={d.image} label={d.name} disabled={spec.out === "sheet"} className="h-20 gap-1.5 aria-pressed:text-gray-800"
+                                            aria-pressed={spec.arah === d.id} onClick={() => update("arah", d.id)} />
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div role="group" aria-labelledby={`${id}-quantity`} className="rounded-2xl bg-gray-50 p-4 lg:p-5 md:pb-12">
+                            <SpecLabel id={`${id}-quantity`} required>Kuantitas</SpecLabel>
+                            <div className="space-y-2.5">
+                                {LABEL_TIERS.map((quantity) => {
+                                    const selected = !custom && spec.quantity === quantity;
+                                    return (
+                                        <button key={quantity} type="button" aria-pressed={selected}
+                                            onClick={() => { setCustom(false); update("quantity", quantity); }}
+                                            className={cn(surfaceClass, "grid h-14 w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-2 rounded-xl px-4 text-right transition-colors lg:px-6 lg:grid-cols-[1fr_auto_1fr] lg:text-center",
+                                                selected ? selectedClass : "hover:border-[#ff8a00]/60")}>
+                                            <span className="text-left text-sm font-bold whitespace-nowrap text-gray-600">
+                                                {quantity.toLocaleString("id-ID")} <span className="ml-1 text-xs font-normal text-gray-500">pcs</span>
+                                            </span>
+                                            <Price quote={readQuote(table, quantity)} checked={tiersChecked} loading={loading} />
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            <SpecLabel htmlFor={`${id}-custom`} className="mt-6 mb-4">Kuantitas Kustom</SpecLabel>
+                            <label htmlFor={`${id}-custom`} className={cn(surfaceClass, "flex min-h-17 cursor-pointer items-center gap-3 rounded-xl px-4 py-3 transition-colors", custom && selectedClass)}>
+                                <QuantityInput id={`${id}-custom`} min={1} max={10_000_000} step={1} placeholder="E.g 10000"
+                                    aria-invalid={quantityError} value={customQty}
+                                    onClick={() => { if (!custom) setCustomQuantity(customQty); }}
+                                    onChange={(e) => setCustomQuantity(e.target.value)} />
+                                {custom && validation.success && (
+                                    <span className="flex-1 text-right whitespace-nowrap lg:text-center"><Price quote={readQuote(table, spec.quantity)} checked={priceChecked} loading={loading} /></span>
+                                )}
+                            </label>
+                            {quantityError && <p role="alert" className="mt-2 text-xs text-red-600">Isi kuantitas dengan bilangan bulat 1–10.000.000.</p>}
+
+                            {failed && <p role="status" className="mt-4 rounded-lg bg-gray-100 p-3 text-xs text-gray-600">Harga belum dapat dimuat. Kamu tetap bisa lanjut mendesain, atau cek harga lagi.</p>}
+
+                            <button type="button" disabled={!canCheck} onClick={checkPrice}
+                                className="mt-8 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-[1.5px] border-[#ff8a00] text-sm font-bold tracking-wide text-[#ff8a00] uppercase transition-colors enabled:hover:bg-orange-50 md:mt-11">
+                                {priceChecked && loading && <LoaderCircle className="size-4 animate-spin" />}
+                                Cek Harga
+                            </button>
+                        </div>
                     </div>
-                    {!validation.success && <p role="alert" className="mt-4 text-sm text-red-600">Periksa ukuran (30–277 mm) dan kuantitas (bilangan bulat minimal 1).</p>}
                 </div>
-                <footer className="flex shrink-0 justify-end gap-2 border-t px-6 py-4">
-                    {onClose ? <button type="button" className="ds-button" onClick={onClose}>Batal</button> : <Link href="/" className="ds-button">Batal / Kembali</Link>}
-                    <button type="submit" disabled={!validation.success} className="ds-button ds-primary">{editing ? "Simpan Spesifikasi" : "Mulai Desain"}</button>
+                <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-gray-200 px-4 pt-3 pb-4 sm:px-6">
+                    {onClose
+                        ? <StudioButton className={cn(actionClass, "border-gray-300")} onClick={onClose}>Batal</StudioButton>
+                        : <Link href="/" className={cn(studioButton(), actionClass, "border-gray-300")}>Batal / Kembali</Link>}
+                    <StudioButton type="submit" disabled={!canSubmit} variant="primary" className={actionClass}>{editing ? "Simpan Spesifikasi" : "Mulai Desain"}</StudioButton>
                 </footer>
             </form>
         </Modal>

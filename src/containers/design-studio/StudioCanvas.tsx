@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Maximize, Minus, Plus } from "lucide-react";
 import type { DesignEditor, EditorSnapshot } from "@/lib/design-editor";
 import { BLEED_MM, PX_PER_MM, canvasSize, labelPath } from "@/models/design-studio";
+import { IconButton, StudioButton } from "./StudioControls";
 
 export function StudioCanvas({ editor, state, onContextMenu, onPrintGuide }: {
     editor: DesignEditor;
@@ -48,12 +49,14 @@ export function StudioCanvas({ editor, state, onContextMenu, onPrintGuide }: {
     if (state.view.warnings) {
         for (const o of state.objects) {
             if (!o.visible) continue;
-            const b = o.getBoundingRect(true, true);
-            if (b.left < -1 || b.top < -1 || b.left + b.width > size.width + 1 || b.top + b.height > size.height + 1) {
-                if (!warnings.includes("Ada elemen di luar area cetak.")) warnings.push("Ada elemen di luar area cetak.");
+            // Backgrounds and decorative artwork intentionally extend past the bleed, so only text is checked.
+            if (o.curve || o.type === "text" || o.type === "i-text" || o.type === "textbox") {
+                const b = o.getBoundingRect(true, true);
+                if ((b.left < -1 || b.top < -1 || b.left + b.width > size.width + 1 || b.top + b.height > size.height + 1)
+                    && !warnings.includes("Ada teks di luar area cetak.")) warnings.push("Ada teks di luar area cetak.");
             }
             if (o.type === "image") {
-                const src = String(o.toObject().src ?? "");
+                const src = o.getSrc?.() ?? "";
                 const widthMm = o.width * Math.abs(o.scaleX) / PX_PER_MM;
                 if (!src.startsWith("data:image/svg") && widthMm > 0 && o.width / widthMm * 25.4 < 150) {
                     if (!warnings.includes("Ada gambar dengan resolusi rendah (<150 DPI).")) warnings.push("Ada gambar dengan resolusi rendah (<150 DPI).");
@@ -107,27 +110,27 @@ export function StudioCanvas({ editor, state, onContextMenu, onPrintGuide }: {
                     {warnings.map((w) => <div key={w} className="flex items-center gap-2"><AlertTriangle className="size-3.5 shrink-0" />{w}</div>)}
                 </div>
             )}
-            <div ref={viewport} className="ds-workspace"
+            <div ref={viewport} className="relative flex min-h-0 flex-1 overflow-auto bg-[#f7f7f6] py-12 before:shrink-0 before:basis-12 before:content-[''] after:shrink-0 after:basis-12 after:content-[''] max-[760px]:before:basis-6 max-[760px]:after:basis-6"
                 onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
                 onDrop={(e) => {
                     e.preventDefault();
                     if (e.dataTransfer.files.length) void editor.uploadFiles(Array.from(e.dataTransfer.files));
                 }}>
-                <div className="ds-stage" style={{ width: displayW, height: displayH }}>
+                <div className="relative m-auto shrink-0" style={{ width: displayW, height: displayH }}>
                     {state.view.ruler && (
                         <>
-                            <div className="ds-ruler ds-ruler-x" title="Seret untuk menambahkan garis panduan" onPointerDown={(e) => startGuide("y", e)}>
-                                {xTicks.map((t) => <span key={t} style={{ left: (t + BLEED_MM) * PX_PER_MM * scale }}>{t}</span>)}
+                            <div className="absolute z-5 touch-none text-[9px] text-[#777] select-none inset-x-0 -top-5.75 h-5.75 cursor-row-resize border-b border-[#ddd]" title="Seret untuk menambahkan garis panduan" onPointerDown={(e) => startGuide("y", e)}>
+                                {xTicks.map((t) => <span key={t} className="absolute top-0.75 -translate-x-1/2" style={{ left: (t + BLEED_MM) * PX_PER_MM * scale }}>{t}</span>)}
                             </div>
-                            <div className="ds-ruler ds-ruler-y" title="Seret untuk menambahkan garis panduan" onPointerDown={(e) => startGuide("x", e)}>
-                                {yTicks.map((t) => <span key={t} style={{ top: (t + BLEED_MM) * PX_PER_MM * scale }}>{t}</span>)}
+                            <div className="absolute z-5 touch-none text-[9px] text-[#777] select-none inset-y-0 -left-6.75 w-6.75 cursor-col-resize border-r border-[#ddd]" title="Seret untuk menambahkan garis panduan" onPointerDown={(e) => startGuide("x", e)}>
+                                {yTicks.map((t) => <span key={t} className="absolute right-1 -translate-y-1/2" style={{ top: (t + BLEED_MM) * PX_PER_MM * scale }}>{t}</span>)}
                             </div>
                         </>
                     )}
                     {state.view.dimensions && (
                         <>
-                            <div className="ds-dimension-x">{spec.w} mm</div>
-                            <div className="ds-dimension-y">{spec.h} mm</div>
+                            <div className="absolute -top-10.75 w-full text-center text-[10px] text-[#666]">{spec.w} mm</div>
+                            <div className="absolute top-1/2 left-full ml-2 -translate-y-1/2 text-[10px] text-[#666] [writing-mode:vertical-rl]">{spec.h} mm</div>
                         </>
                     )}
                     <svg className="pointer-events-none absolute inset-0 size-full" viewBox={`0 0 ${size.width} ${size.height}`} preserveAspectRatio="none" aria-hidden="true">
@@ -150,6 +153,9 @@ export function StudioCanvas({ editor, state, onContextMenu, onPrintGuide }: {
                             </pattern>
                             <clipPath id="ds-grid-clip"><path d={labelPath(spec, BLEED_MM)} /></clipPath>
                         </defs>
+                        {(spec.shape === "Circle" || spec.shape === "Custom") && (
+                            <path d={`M 0 0 H ${size.width} V ${size.height} H 0 Z ${labelPath(spec, BLEED_MM)}`} fill="#f7f7f6" fillOpacity=".85" fillRule="evenodd" />
+                        )}
                         {state.view.grid && <rect width={size.width} height={size.height} fill="url(#ds-grid)" clipPath="url(#ds-grid-clip)" />}
                         {state.view.guides && (
                             <>
@@ -176,17 +182,17 @@ export function StudioCanvas({ editor, state, onContextMenu, onPrintGuide }: {
                     </svg>
                 </div>
             </div>
-            <div className="ds-canvas-footer">
-                <button type="button" className="ds-button" onClick={onPrintGuide}>Panduan cetak</button>
+            <div className="flex items-center justify-between gap-2 bg-[#f7f7f6] px-3 py-2">
+                <StudioButton onClick={onPrintGuide}>Panduan cetak</StudioButton>
                 <div className="flex items-center rounded-lg border bg-white shadow-sm">
-                    <button type="button" className="ds-icon" aria-label="Fit canvas" title="Fit canvas" onClick={() => editor.setZoom("fit")}><Maximize /></button>
-                    <button type="button" className="ds-icon" aria-label="Zoom out" onClick={() => editor.setZoom(state.zoom / 1.2)}><Minus /></button>
+                    <IconButton aria-label="Fit canvas" title="Fit canvas" onClick={() => editor.setZoom("fit")}><Maximize /></IconButton>
+                    <IconButton aria-label="Zoom out" onClick={() => editor.setZoom(state.zoom / 1.2)}><Minus /></IconButton>
                     <select aria-label="Zoom" className="h-8 bg-transparent px-1 text-xs outline-none" value={state.fit ? "fit" : String(state.zoom)} onChange={(e) => editor.setZoom(e.target.value === "fit" ? "fit" : Number(e.target.value))}>
                         <option value="fit">{state.fit ? `Fit (${Math.round(state.zoom * 100)}%)` : "Fit"}</option>
                         {!state.fit && ![0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].includes(state.zoom) && <option value={String(state.zoom)}>{Math.round(state.zoom * 100)}%</option>}
                         {[0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].map((z) => <option key={z} value={z}>{z * 100}%</option>)}
                     </select>
-                    <button type="button" className="ds-icon" aria-label="Zoom in" onClick={() => editor.setZoom(state.zoom * 1.2)}><Plus /></button>
+                    <IconButton aria-label="Zoom in" onClick={() => editor.setZoom(state.zoom * 1.2)}><Plus /></IconButton>
                 </div>
             </div>
         </div>

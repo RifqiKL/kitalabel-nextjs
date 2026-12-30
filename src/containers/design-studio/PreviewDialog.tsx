@@ -8,6 +8,7 @@ import { Modal } from "@/components/ui/modal";
 import type { DesignEditor } from "@/lib/design-editor";
 import { downloadBlob } from "@/lib/design-files";
 import { materials } from "@/containers/produk/data";
+import { ChoiceButton, Field, Legend, Select, StudioButton } from "./StudioControls";
 
 type Model = "jar" | "bottle" | "can" | "pouch" | "serum" | "supplement";
 const MODELS: { id: Model; name: string }[] = [
@@ -268,21 +269,21 @@ export default function PreviewDialog({ editor, onClose }: { editor: DesignEdito
                     <p className="pointer-events-none absolute bottom-3 left-0 w-full text-center text-xs text-neutral-600">Seret untuk putar · Gulir untuk zoom</p>
                 </div>
                 <div className="space-y-5 p-5">
-                    <label className="ds-field">Model kemasan
-                        <select aria-label="Model kemasan" value={model} onChange={(e) => setModel(e.target.value as Model)}>
+                    <Field>Model kemasan
+                        <Select aria-label="Model kemasan" value={model} onChange={(e) => setModel(e.target.value as Model)}>
                             {MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                        </select>
-                    </label>
+                        </Select>
+                    </Field>
                     <fieldset>
-                        <legend className="ds-label">Latar preview</legend>
+                        <Legend>Latar preview</Legend>
                         <div className="grid grid-cols-2 gap-2">
-                            <button type="button" className="ds-choice" aria-pressed={background === "studio"} onClick={() => setBackground("studio")}>Studio</button>
-                            <button type="button" className="ds-choice" aria-pressed={background === "shelf"} onClick={() => setBackground("shelf")}>Rak supermarket</button>
+                            <ChoiceButton aria-pressed={background === "studio"} onClick={() => setBackground("studio")}>Studio</ChoiceButton>
+                            <ChoiceButton aria-pressed={background === "shelf"} onClick={() => setBackground("shelf")}>Rak supermarket</ChoiceButton>
                         </div>
                     </fieldset>
                     <p className="text-xs leading-5 text-neutral-500">Simulasi tampilan; warna cetak dapat berbeda.</p>
-                    <button type="button" className="ds-button w-full" onClick={() => reset.current?.()}><RotateCcw className="size-4" /> Reset tampilan</button>
-                    <button type="button" className="ds-button ds-primary w-full" disabled={loading || !!error} onClick={() => capture.current?.()}><Download className="size-4" /> Unduh PNG</button>
+                    <StudioButton className="w-full" onClick={() => reset.current?.()}><RotateCcw className="size-4" /> Reset tampilan</StudioButton>
+                    <StudioButton variant="primary" className="w-full" disabled={loading || !!error} onClick={() => capture.current?.()}><Download className="size-4" /> Unduh PNG</StudioButton>
                 </div>
             </div>
         </Modal>
