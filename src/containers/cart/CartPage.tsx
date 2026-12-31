@@ -54,7 +54,11 @@ export function CartPage() {
             router.push("/login?next=/cart");
             return;
         }
-        window.location.href = session?.checkoutUrl || "http://localhost:8080/checkout/";
+        if (!session?.checkoutUrl) {
+            toast("Checkout belum tersedia. Coba lagi.", "error");
+            return;
+        }
+        window.location.href = session.checkoutUrl;
     };
 
     if (loading) {

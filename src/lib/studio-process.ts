@@ -1,6 +1,6 @@
 import type { DesignEditor } from "@/lib/design-editor";
 import { fetchStudioDesign, processStudio, WpApiError } from "@/lib/wp-api";
-import { designDocumentSchema, type DesignDocument } from "@/models/design-studio";
+import { designDocumentSchema, uid, type DesignDocument } from "@/models/design-studio";
 import type { ProcessResult } from "@/models/cart";
 
 function canvasDataUrl(canvas: HTMLCanvasElement) {
@@ -28,7 +28,7 @@ export async function submitStudioProcess(editor: DesignEditor, options: { cartK
     }
     const previews = await renderStudioPreviews(editor, document);
     return processStudio({
-        operationId: crypto.randomUUID().replace(/-/g, ""),
+        operationId: uid().replace(/-/g, ""),
         document,
         previews,
         cartKey: options.cartKey,

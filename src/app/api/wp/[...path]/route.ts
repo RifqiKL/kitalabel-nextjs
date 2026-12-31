@@ -1,6 +1,10 @@
 const WP_ORIGIN = (process.env.WP_ORIGIN || "http://localhost:8080").replace(/\/+$/, "");
 
-const HOP = new Set(["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "transfer-encoding", "upgrade", "host", "content-length"]);
+const HOP = new Set([
+    "connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers",
+    "transfer-encoding", "upgrade", "host", "content-length", "forwarded", "x-real-ip",
+    "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-port", "x-forwarded-prefix",
+]);
 
 async function proxy(request: Request, path: string[]) {
     const incoming = new URL(request.url);
