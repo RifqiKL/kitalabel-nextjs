@@ -24,6 +24,7 @@ import {
     type Shape,
 } from "./data";
 import { fetchPrices, readQuote, type PriceTable, type Quote } from "./price";
+import { studioSearch } from "@/models/design-studio";
 
 const linkClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black";
 const sameSides = (shape: Shape) => shape === "Circle" || shape === "Square";
@@ -143,7 +144,6 @@ export function LabelProduct({ page }: { page: LabelPage }) {
     const materialName = materials[material].name;
     const varianLabel = varian === "custom" ? `${customVarian || "6"} desain` : `${varian} desain`;
     const summary = `${shape} ${w}×${h} mm, ${materialName}, ${finishName}, ${packName}${out === "roll" ? ` (${directions.find((item) => item.id === arah)?.name})` : ""}, ${varianLabel}, ${currentQty.toLocaleString("id-ID")} pcs`;
-    const orderText = `Halo tim KitaLabel, saya mau pesan ${page.name}. ${summary}.`;
     const consult = waLink(`Halo tim KitaLabel, saya mau konsultasi ${page.name} dengan bahan ${materialName}.`);
     const priceText = busy ? "Menghitung harga…" : current?.masked ? "Hubungi sales" : current ? rp(current.total) : "—";
     const perText = busy ? "—" : current?.masked ? "Hubungi sales" : current ? `${rp(current.perPcs)}/pcs` : "—";
@@ -301,10 +301,10 @@ export function LabelProduct({ page }: { page: LabelPage }) {
                             </div>
                         </div>
                         <div className="mt-4 flex gap-2">
-                            <a href={error || !current ? undefined : waLink(orderText)} aria-disabled={Boolean(error) || !current} className={`grid size-12 place-items-center rounded-full border border-[#E5E5E5] ${error || !current ? "pointer-events-none opacity-40" : ""}`} aria-label="Tambah ke keranjang">
+                            <Link href={error || !current ? "/cart" : studioSearch({ shape, w, h, material, lam: finish, out, arah, variants, quantity: currentQty })} aria-disabled={Boolean(error) || !current} className={`grid size-12 place-items-center rounded-full border border-[#E5E5E5] ${error || !current ? "pointer-events-none opacity-40" : ""}`} aria-label="Lanjut desain">
                                 <ShoppingCart className="size-5" />
-                            </a>
-                            <a href={error || !current ? undefined : waLink(orderText)} className={`inline-flex h-12 flex-1 items-center justify-center rounded-full bg-[#FF8A00] text-sm font-semibold text-black ${error || !current ? "pointer-events-none opacity-40" : "hover:bg-[#E67C00]"}`}>Lanjutkan pesan</a>
+                            </Link>
+                            <Link href={error || !current ? "#" : studioSearch({ shape, w, h, material, lam: finish, out, arah, variants, quantity: currentQty })} aria-disabled={Boolean(error) || !current} className={`inline-flex h-12 flex-1 items-center justify-center rounded-full bg-[#FF8A00] text-sm font-semibold text-black ${error || !current ? "pointer-events-none opacity-40" : "hover:bg-[#E67C00]"}`}>Lanjutkan pesan</Link>
                         </div>
                         <p className="mt-2 text-center text-xs text-[#62666D]">Proof digital dikirim sebelum produksi.</p>
                     </form>
