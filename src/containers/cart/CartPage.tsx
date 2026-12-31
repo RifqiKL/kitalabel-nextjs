@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { LoaderCircle, Trash2 } from "lucide-react";
+import { CheckoutStepper } from "@/components/ui/checkout-stepper";
 import { materials, rp } from "@/containers/produk/data";
 import { refreshCart, setCart, useCart } from "@/hooks/useCart";
 import { removeCartItem, updateCartItem } from "@/lib/wp-api";
@@ -28,7 +29,7 @@ function specLine(item: CartItem) {
 export function CartPage() {
     const router = useRouter();
     const params = useSearchParams();
-    const { cart, session, loading, error } = useCart();
+    const { cart, loading, error } = useCart();
     const [busyKey, setBusyKey] = useState("");
     const [notice, setNotice] = useState(params.get("added") ? "Desain masuk keranjang." : "");
     const selected = useMemo(() => cart.items.filter((item) => item.selected), [cart.items]);
@@ -50,15 +51,7 @@ export function CartPage() {
 
     const checkout = () => {
         if (!cart.checkoutReady) return;
-        if (!cart.loggedIn) {
-            router.push("/login?next=/cart");
-            return;
-        }
-        if (!session?.checkoutUrl) {
-            toast("Checkout belum tersedia. Coba lagi.", "error");
-            return;
-        }
-        window.location.href = session.checkoutUrl;
+        router.push("/checkout");
     };
 
     if (loading) {
@@ -67,13 +60,14 @@ export function CartPage() {
 
     return (
         <main className="mx-auto w-full max-w-[1180px] px-4 pt-28 pb-16 md:px-6">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h1 className="text-[32px] font-bold tracking-[-0.6px]">Keranjang</h1>
                     <p className="mt-1 text-sm text-[#62666D]">{cart.count} item · {cart.selectedQuantity.toLocaleString("id-ID")} pcs dipilih</p>
                 </div>
                 <Link href="/design-studio" className="text-sm font-semibold text-[#BA4C00] hover:underline">Buat desain baru</Link>
             </div>
+            <CheckoutStepper current={0} />
 
             {(notice || error) && <p role="status" className="mb-4 rounded-2xl bg-[#FFF4E6] px-4 py-3 text-sm">{notice || error}</p>}
 
@@ -165,7 +159,7 @@ export function CartPage() {
                             </ul>
                         )}
                         <button type="button" disabled={!cart.checkoutReady} onClick={checkout} className="mt-5 h-12 w-full rounded-full bg-[#FF8A00] text-sm font-semibold text-black disabled:opacity-40">
-                            {cart.loggedIn ? "Lanjut checkout" : "Masuk untuk checkout"}
+                            Lanjut checkout
                         </button>
                         <button type="button" className="mt-2 h-10 w-full text-sm text-[#62666D]" onClick={() => { void refreshCart(); }}>Muat ulang</button>
                     </aside>

@@ -37,7 +37,7 @@ function LoginForm() {
         try {
             await loginAccount(data.email, data.password, data.remember);
             await refreshCart();
-            router.push(params.get("next") || "/cart");
+            router.push(params.get("next") || "/dashboard");
         } catch (error) {
             setSubmitError(error instanceof Error ? error.message : "Login gagal.");
         } finally {

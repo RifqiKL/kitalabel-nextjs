@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "./button";
+import { AccountMenu, AccountMenuLinks } from "./account-menu";
 import { useCart } from "@/hooks/useCart";
 
 const products = [
@@ -76,8 +77,9 @@ function Navbar() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const rootRef = useRef<HTMLElement | null>(null);
-  const { cart, session } = useCart();
+  const { cart, session, loading } = useCart();
   const cartCount = cart.count;
+  const accountName = loading ? "Akun" : (session?.user?.name || "Masuk");
 
   useEffect(() => {
     function handlePointerDown(event: PointerEvent) {
@@ -136,10 +138,16 @@ function Navbar() {
               <ShoppingCart className="size-[19px]" />
               {cartCount > 0 && <span className="absolute -right-0.5 -top-1 flex size-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-semibold text-white">{cartCount}</span>}
             </Link>
-            <Link href="/login" className="flex items-center gap-2 pl-2 text-sm font-medium">
-              <span className="flex size-7 items-center justify-center rounded-full bg-orange-500 text-[11px] font-bold text-black">{(session?.user?.name || "Masuk").slice(0, 2).toUpperCase()}</span>
-              <span className="hidden xl:inline">{session?.user?.name || "Masuk"}</span>
-            </Link>
+            {session?.loggedIn && session.user ? (
+              <div onMouseEnter={() => setOpenMenu(null)}>
+                <AccountMenu user={session.user} />
+              </div>
+            ) : (
+              <Link href="/login?next=/dashboard" className="flex items-center gap-2 pl-2 text-sm font-medium">
+                <span className="flex size-7 items-center justify-center rounded-full bg-orange-500 text-[11px] font-bold text-black">{accountName.slice(0, 2).toUpperCase()}</span>
+                <span className="hidden xl:inline">{accountName}</span>
+              </Link>
+            )}
             <Link href="/#cek-harga" className="ml-1 rounded-2xl bg-[#ff8800] px-5 py-3 text-xs font-semibold text-black transition hover:bg-orange-500">Cek Harga</Link>
           </div>
 
@@ -274,6 +282,11 @@ function Navbar() {
           <div className="flex flex-col">
             {["Produk", "Material", "Jenis Bisnis", "Lainnya"].map((item) => <Button variant={"unstyled"} key={item} onClick={() => { setMobileOpen(false); setOpenMenu(item); }} className="flex items-center justify-between rounded-lg px-3 py-3 text-left text-sm font-medium hover:bg-gray-50">{item}<ChevronDown className="size-4" /></Button>)}
             <Link href="/design-studio" className="rounded-lg px-3 py-3 text-sm font-medium hover:bg-gray-50">Design Studio</Link>
+            {session?.loggedIn && session.user ? (
+              <AccountMenuLinks user={session.user} onNavigate={() => setMobileOpen(false)} />
+            ) : (
+              <Link href="/login?next=/dashboard" className="rounded-lg px-3 py-3 text-sm font-medium hover:bg-gray-50">Masuk</Link>
+            )}
             <Link href="/#cek-harga" className="mt-2 rounded-xl bg-[#ff8800] px-4 py-3 text-center text-sm font-semibold">Cek Harga</Link>
           </div>
         </div>}

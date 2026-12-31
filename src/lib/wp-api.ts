@@ -1,5 +1,16 @@
 import type { CartPayload, ProcessResult, SessionPayload, StudioQuote } from "@/models/cart";
 import type { DesignDocument, LabelSpec } from "@/models/design-studio";
+import type {
+    AddressInput,
+    AddressesPayload,
+    BusinessPayload,
+    DashboardPayload,
+    OrderDetail,
+    OrdersPayload,
+    ProfilePayload,
+    QuoteDetail,
+    QuotesPayload,
+} from "@/models/dashboard";
 
 export class WpApiError extends Error {
     status: number;
@@ -118,5 +129,84 @@ export async function priceStudio(spec: LabelSpec) {
     return request<StudioQuote>("studio/price", {
         method: "POST",
         body: JSON.stringify({ spec }),
+    });
+}
+
+export async function fetchDashboard() {
+    return request<DashboardPayload>("account");
+}
+
+export async function fetchOrders() {
+    return request<OrdersPayload>("account/orders");
+}
+
+export async function fetchOrder(id: number) {
+    return request<OrderDetail>(`account/orders/${id}`);
+}
+
+export async function reorderOrder(id: number) {
+    const result = await request<CartPayload & { message?: string }>(`account/orders/${id}/reorder`, {
+        method: "POST",
+        body: JSON.stringify({}),
+    });
+    return { ...rewriteCart(result), message: result.message };
+}
+
+export async function fetchQuotes() {
+    return request<QuotesPayload>("account/quotes");
+}
+
+export async function fetchQuote(id: number) {
+    return request<QuoteDetail>(`account/quotes/${id}`);
+}
+
+export async function decideQuote(id: number, decision: "accept" | "reject", note = "") {
+    return request<{ status: string; message: string }>(`account/quotes/${id}/decide`, {
+        method: "POST",
+        body: JSON.stringify({ decision, note }),
+    });
+}
+
+export async function fetchAddresses() {
+    return request<AddressesPayload>("account/addresses");
+}
+
+export async function saveAddress(body: AddressInput, id?: number) {
+    return request<AddressesPayload>(id ? `account/addresses/${id}` : "account/addresses", {
+        method: id ? "PATCH" : "POST",
+        body: JSON.stringify(body),
+    });
+}
+
+export async function deleteAddress(id: number) {
+    return request<AddressesPayload>(`account/addresses/${id}`, { method: "DELETE" });
+}
+
+export async function defaultAddress(id: number) {
+    return request<AddressesPayload>(`account/addresses/${id}/default`, {
+        method: "POST",
+        body: JSON.stringify({}),
+    });
+}
+
+export async function fetchBusiness() {
+    return request<BusinessPayload>("account/business");
+}
+
+export async function saveBusiness(body: Record<string, unknown>) {
+    return request<BusinessPayload>("account/business", {
+        method: "PATCH",
+        body: JSON.stringify(body),
+    });
+}
+
+export async function fetchProfile() {
+    return request<ProfilePayload>("account/profile");
+}
+
+export async function saveProfile(body: Record<string, unknown>) {
+    return request<ProfilePayload>("account/profile", {
+        method: "PATCH",
+        body: JSON.stringify(body),
     });
 }
